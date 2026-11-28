@@ -11464,5 +11464,440 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
 })();
 </script>
 
+
+<style id="customerKeyAndSheetSyncBarStyle">
+  .pd-ks-cloud-box {
+    margin-top: 12px;
+    background: #0f1d33;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 12px;
+    color: #e2e8f0;
+  }
+  .pd-ks-cloud-hd {
+    font-weight: 800;
+    color: #38bdf8;
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .pd-ks-cloud-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .pd-ks-cloud-input {
+    flex: 1;
+    min-width: 190px;
+    background: #16263d !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(148, 163, 184, 0.35) !important;
+    border-radius: 8px !important;
+    padding: 7px 10px !important;
+    font-size: 11.5px !important;
+    font-family: ui-monospace, monospace;
+  }
+  .pd-ks-btn-sync {
+    background: #0284c7;
+    color: #ffffff;
+    border: 1px solid #38bdf8;
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .pd-ks-btn-push {
+    background: #10b981;
+    color: #032219;
+    border: 1px solid #34d399;
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 11.5px;
+    font-weight: 900;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+</style>
+
+<script id="customerKeyAndSheetSyncScript">
+(function initCustomerKeyNamePhoneAndSheetSync() {
+  const ADMIN_KEY = "PDGPMB-ADMIN-PHUONG-9905-847291";
+  const REG_KEY = "GPMB_PDGIS_KEY_REGISTRY_V1";
+  const SESS_KEY = "GPMB_PDGIS_KEY_SESSION_V1";
+  const DEV_ID_KEY = "GPMB_PDGIS_DEVICE_ID_V1";
+  const DEV_MAP_KEY = "GPMB_PDGIS_KEY_DEV_MAP_V1";
+  const KEY_SHEET_URL_STORAGE = "PD_GPMB_KEY_REGISTRY_SCRIPT_URL_V1";
+  const DEFAULT_KEY_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbzpuLeM2mzGLcjaFCWOSKU3-K8TInQUOZikyXY2XiG_YAMt9st7o-DgJumqAF_Fi5CY/exec";
+
+  function getConfiguredKeySheetUrl() {
+    try {
+      const saved = (localStorage.getItem(KEY_SHEET_URL_STORAGE) || "").trim();
+      return saved || DEFAULT_KEY_WEBAPP_URL;
+    } catch (e) {
+      return DEFAULT_KEY_WEBAPP_URL;
+    }
+  }
+
+  function setConfiguredKeySheetUrl(u) {
+    try {
+      localStorage.setItem(KEY_SHEET_URL_STORAGE, String(u || "").trim() || DEFAULT_KEY_WEBAPP_URL);
+    } catch (e) {}
+  }
+
+  // Bỏ dấu tiếng Việt & lấy từ tên đại diện của khách hàng (VD: "Anh Lữ DoNacop" -> "LU", "Nguyễn Văn An" -> "AN")
+  function extractCustomerNameSlug(fullName) {
+    const noTone = String(fullName || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "D")
+      .toUpperCase()
+      .replace(/[^A-Z0-9\s]/g, " ")
+      .trim();
+
+    if (!noTone) return "KHACH";
+    const stopWords = new Set(["ANH", "CHI", "CO", "CHU", "BAC", "ONG", "BA", "EM", "MR", "MS", "MRS", "CONG", "TY", "TNHH", "CP"]);
+    const words = noTone.split(/\s+/).filter(Boolean);
+    const meaningful = words.filter(w => !stopWords.has(w));
+    const chosen = (meaningful.length > 0 ? meaningful[0] : words[0]) || "KHACH";
+    return chosen.slice(0, 10);
+  }
+
+  // Lấy 4 số cuối SĐT của khách hàng (nếu khách nhập email thì lấy 4 ký tự đầu của email)
+  function extractCustomerPhoneTail4(contact) {
+    const raw = String(contact || "").trim();
+    const digits = raw.replace(/\D/g, "");
+    if (digits.length >= 4) return digits.slice(-4);
+    const alpha = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    return (alpha.slice(0, 4) || "0000").padEnd(4, "0");
+  }
+
+  // Tạo mã Key theo tên khách hàng & SĐT khách hàng: PDGPMB-<TEN_KHACH>-<4_SO_SDT>-<5_SO_NGAU_NHIEN>
+  function generateCustomerNamedGpmbKey(customerName, customerContact, existingSet) {
+    const slug = extractCustomerNameSlug(customerName);
+    const tail4 = extractCustomerPhoneTail4(customerContact);
+    const used = existingSet || new Set();
+    let attempts = 0;
+    while (attempts < 500) {
+      const rand5 = String(Math.floor(Math.random() * 100000)).padStart(5, "0");
+      const code = `PDGPMB-${slug}-${tail4}-${rand5}`;
+      if (code !== ADMIN_KEY && !used.has(code)) {
+        return code;
+      }
+      attempts++;
+    }
+    return `PDGPMB-${slug}-${tail4}-${String(Date.now()).slice(-5)}`;
+  }
+
+  window.buildGpmbKeyCode = function(ident, role = "PRO", explicitName = "") {
+    const reg = getRegList();
+    const used = new Set(reg.map(x => String(x.keyCode || "").trim().toUpperCase()));
+    return generateCustomerNamedGpmbKey(explicitName || ident, ident, used);
+  };
+
+  window.parseGpmbKeyFormat = function(code) {
+    const k = String(code || "").trim().toUpperCase();
+    if (!k) return { ok: false, role: null };
+    if (k === ADMIN_KEY || k === "PDGIS-ADMIN-PHUONG-9905") {
+      return { ok: true, role: "ADMIN" };
+    }
+    if (/^PDGPMB-[A-Z0-9]{2,12}-[A-Z0-9]{4}-\d{5}$/.test(k)) {
+      return { ok: true, role: "PRO" };
+    }
+    if (/^[A-Z0-9][A-Z0-9_-]{5,59}$/.test(k)) {
+      return { ok: true, role: "PRO" };
+    }
+    return { ok: false, role: null };
+  };
+
+  function getRegList() {
+    let arr = [];
+    try { arr = JSON.parse(localStorage.getItem(REG_KEY) || "[]"); } catch (e) { arr = []; }
+    if (!Array.isArray(arr)) arr = [];
+    arr = arr.filter(u => u && u.keyCode && String(u.keyCode).trim().toUpperCase() !== "PDGIS-ADMIN-PHUONG-9905");
+    if (!arr.some(u => String(u.keyCode || "").trim().toUpperCase() === ADMIN_KEY)) {
+      arr.unshift({
+        keyCode: ADMIN_KEY,
+        accId: "acc_gpmb_admin_9905_847291",
+        displayName: "Tăng Văn Phương (Admin)",
+        identifier: "0989899905",
+        email: "phuongxdbt@gmail.com",
+        org: "Ban QLDA Phương Đông",
+        role: "ADMIN",
+        status: "ACTIVE",
+        openCount: 1,
+        registeredAt: "27/11/2026",
+        lastAccessAt: "28/11/2026",
+        appVersion: "PD GPMB 1.1",
+        boundDeviceId: "ALL_DEVICES"
+      });
+    }
+    return arr;
+  }
+
+  function saveRegList(arr) {
+    try { localStorage.setItem(REG_KEY, JSON.stringify(arr)); } catch (e) {}
+  }
+
+  function todayVn() {
+    const d = new Date();
+    return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+  }
+
+  function mapRecToSheetPayloadRow(rec, sttNum) {
+    return {
+      "STT": sttNum,
+      "Mã Key Riêng": rec.keyCode,
+      "Họ và Tên": rec.displayName || "",
+      "Số Điện Thoại / Zalo": rec.identifier || "",
+      "Email": rec.email || "",
+      "Đơn Vị / Công Ty": rec.org || "",
+      "Phân Quyền": rec.role || "PRO",
+      "Trạng Thái": rec.status || "ACTIVE",
+      "Số Lượt Mở App": Number(rec.openCount || 1),
+      "Thời Gian Đăng Ký": rec.registeredAt || todayVn(),
+      "Truy Cập Gần Nhất": rec.lastAccessAt || todayVn(),
+      "Phiên Bản App": rec.appVersion || "PD GPMB 1.1",
+      "Mã Thiết Bị": rec.boundDeviceId || ""
+    };
+  }
+
+  // Đồng bộ 1 Key lên Google Sheets KEY GPMB PD (tab NGUOI_DUNG)
+  window.pushSingleKeyRecordToSheet = async function(rec, action = "upsert_key") {
+    const u = getConfiguredKeySheetUrl();
+    if (!u || !rec) return false;
+    try {
+      const reg = getRegList();
+      const idx = Math.max(0, reg.findIndex(x => x.keyCode === rec.keyCode));
+      const payload = {
+        action,
+        sheetName: "NGUOI_DUNG",
+        keyCode: rec.keyCode,
+        role: rec.role,
+        deviceId: rec.boundDeviceId || "",
+        row: mapRecToSheetPayloadRow(rec, idx + 1)
+      };
+      const res = await fetch(u, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      return Boolean(data && data.ok);
+    } catch (e) {
+      return false;
+    }
+  };
+
+  // Đẩy toàn bộ danh sách Key đang có lên Google Sheets KEY GPMB PD
+  window.pushAllKeysToGoogleSheetNow = async function() {
+    const inp = document.getElementById("pdPortalSheetUrlInp") || document.getElementById("pdAdmSheetUrlInput");
+    if (inp && inp.value.trim()) setConfiguredKeySheetUrl(inp.value.trim());
+    const u = getConfiguredKeySheetUrl();
+    const stEl = document.getElementById("pdPortalSheetStatus") || document.getElementById("pdAdmSheetStatusText");
+    if (stEl) stEl.textContent = "⏳ Đang đồng bộ toàn bộ Key lên Google Sheets KEY GPMB PD...";
+
+    const reg = getRegList();
+    let okCount = 0;
+    for (let i = 0; i < reg.length; i++) {
+      const ok = await window.pushSingleKeyRecordToSheet(reg[i], "upsert_key");
+      if (ok) okCount++;
+    }
+    if (stEl) {
+      stEl.textContent = `✅ Đã đẩy ${okCount}/${reg.length} Key lên Sheet KEY GPMB PD (tab NGUOI_DUNG).`;
+    }
+    if (typeof showToast === "function") {
+      showToast(`Đã đồng bộ ${okCount}/${reg.length} Key lên Google Sheets!`);
+    }
+  };
+
+  // Tải danh sách Key từ Google Sheets KEY GPMB PD về app
+  window.pullAllKeysFromGoogleSheetNow = async function() {
+    const inp = document.getElementById("pdPortalSheetUrlInp") || document.getElementById("pdAdmSheetUrlInput");
+    if (inp && inp.value.trim()) setConfiguredKeySheetUrl(inp.value.trim());
+    const u = getConfiguredKeySheetUrl();
+    const stEl = document.getElementById("pdPortalSheetStatus") || document.getElementById("pdAdmSheetStatusText");
+    if (stEl) stEl.textContent = "⏳ Đang tải danh sách Key từ Google Sheets (tab NGUOI_DUNG)...";
+
+    try {
+      const res = await fetch(`${u}${u.includes("?") ? "&" : "?"}sheet=NGUOI_DUNG&t=${Date.now()}`);
+      const data = await res.json();
+      const rows = Array.isArray(data.items) ? data.items : (Array.isArray(data.rows) ? data.rows : []);
+      if (data && data.ok && Array.isArray(rows)) {
+        const localReg = getRegList();
+        const byCode = new Map(localReg.map(x => [String(x.keyCode).trim().toUpperCase(), x]));
+        rows.forEach((r, idx) => {
+          const code = String(r["Mã Key Riêng"] || r.keyCode || "").trim().toUpperCase();
+          if (!code || code === "PDGIS-ADMIN-PHUONG-9905") return;
+          const prev = byCode.get(code) || {};
+          byCode.set(code, Object.assign({}, prev, {
+            stt: Number(r["STT"] || idx + 1),
+            keyCode: code,
+            accId: prev.accId || ("acc_" + code.toLowerCase()),
+            displayName: String(r["Họ và Tên"] || r.displayName || prev.displayName || code).trim(),
+            identifier: String(r["Số Điện Thoại / Zalo"] || r.identifier || prev.identifier || "").trim(),
+            email: String(r["Email"] || r.email || prev.email || "").trim(),
+            org: String(r["Đơn Vị / Công Ty"] || r.org || prev.org || "").trim(),
+            role: code === ADMIN_KEY ? "ADMIN" : (String(r["Phân Quyền"] || r.role || prev.role || "PRO").trim().toUpperCase()),
+            status: String(r["Trạng Thái"] || r.status || prev.status || "ACTIVE").trim().toUpperCase() === "LOCKED" ? "LOCKED" : "ACTIVE",
+            openCount: Number(r["Số Lượt Mở App"] || r.openCount || prev.openCount || 0),
+            registeredAt: String(r["Thời Gian Đăng Ký"] || r.registeredAt || prev.registeredAt || todayVn()).trim(),
+            lastAccessAt: String(r["Truy Cập Gần Nhất"] || r.lastAccessAt || prev.lastAccessAt || todayVn()).trim(),
+            appVersion: String(r["Phiên Bản App"] || r.appVersion || "PD GPMB 1.1").trim(),
+            boundDeviceId: String(r["Mã Thiết Bị"] || r.boundDeviceId || prev.boundDeviceId || "").trim()
+          }));
+        });
+        const merged = Array.from(byCode.values());
+        saveRegList(merged);
+        if (typeof renderGpmbAdminKeyList === "function") renderGpmbAdminKeyList();
+        if (stEl) stEl.textContent = `✅ Đã tải & gộp ${merged.length} Key từ Sheet KEY GPMB PD.`;
+        if (typeof showToast === "function") showToast(`Đã đồng bộ ${merged.length} Key từ Google Sheets!`);
+      } else {
+        if (stEl) stEl.textContent = "⚠️ Web App chưa trả về danh sách Key (kiểm tra triển khai Web App).";
+      }
+    } catch (e) {
+      if (stEl) stEl.textContent = "⚠️ Lỗi kết nối Web App KEY GPMB PD.";
+    }
+  };
+
+  // Ghi đè tạo Key tự động để dùng đúng Tên khách hàng & SĐT khách hàng + đẩy lên Sheet ngay
+  window.requestGpmbAutoKey = async function() {
+    const name = (document.getElementById("gReqName")?.value || "").trim();
+    const phone = (document.getElementById("gReqPhone")?.value || "").trim();
+    const email = (document.getElementById("gReqEmail")?.value || "").trim();
+    const org = (document.getElementById("gReqOrg")?.value || "").trim();
+    if (!name || (!phone && !email)) {
+      if (typeof showToast === "function") showToast("Vui lòng nhập Họ tên và SĐT hoặc Email.");
+      return;
+    }
+    const contact = phone || email;
+    const reg = getRegList();
+    const used = new Set(reg.map(x => String(x.keyCode || "").trim().toUpperCase()));
+    const code = generateCustomerNamedGpmbKey(name, contact, used);
+
+    const rec = {
+      keyCode: code,
+      accId: "acc_" + code.toLowerCase(),
+      displayName: name,
+      identifier: phone || email,
+      email: email || "",
+      org: org || "Khách GPMB",
+      role: "PRO",
+      status: "ACTIVE",
+      openCount: 0,
+      registeredAt: todayVn(),
+      lastAccessAt: todayVn(),
+      appVersion: "PD GPMB 1.1",
+      boundDeviceId: ""
+    };
+    reg.unshift(rec);
+    saveRegList(reg);
+    window.latestIssuedGpmbKey = rec;
+
+    const codeBox = document.getElementById("gIssuedKeyCode");
+    const boxWrap = document.getElementById("gIssuedKeyBox");
+    if (codeBox) codeBox.textContent = rec.keyCode;
+    if (boxWrap) boxWrap.style.display = "block";
+
+    await window.pushSingleKeyRecordToSheet(rec, "create_key");
+    if (typeof showToast === "function") showToast(`Đã cấp & đồng bộ Key: ${rec.keyCode}`);
+  };
+
+  // Ghi đè Admin tạo Key thủ công để dùng Tên khách hàng & SĐT khách hàng + đẩy lên Sheet ngay
+  window.adminCreateGpmbKey = async function() {
+    const name = (document.getElementById("gAdmName")?.value || "").trim();
+    const contact = (document.getElementById("gAdmContact")?.value || "").trim();
+    const role = (document.getElementById("gAdmRole")?.value || "PRO").toUpperCase() === "VIEW" ? "VIEW" : "PRO";
+    if (!name || !contact) {
+      if (typeof showToast === "function") showToast("Vui lòng nhập đủ Họ tên khách hàng và SĐT / Zalo.");
+      return;
+    }
+    const reg = getRegList();
+    const used = new Set(reg.map(x => String(x.keyCode || "").trim().toUpperCase()));
+    const code = generateCustomerNamedGpmbKey(name, contact, used);
+
+    const rec = {
+      keyCode: code,
+      accId: "acc_" + code.toLowerCase(),
+      displayName: name,
+      identifier: contact,
+      email: contact.includes("@") ? contact : "",
+      org: "Khách / Đối tác (1 thiết bị)",
+      role,
+      status: "ACTIVE",
+      openCount: 0,
+      registeredAt: todayVn(),
+      lastAccessAt: todayVn(),
+      appVersion: "PD GPMB 1.1",
+      boundDeviceId: ""
+    };
+    reg.unshift(rec);
+    saveRegList(reg);
+    if (typeof renderGpmbAdminKeyList === "function") renderGpmbAdminKeyList();
+    navigator.clipboard?.writeText(code);
+
+    const synced = await window.pushSingleKeyRecordToSheet(rec, "create_key");
+    if (typeof showToast === "function") {
+      showToast(synced
+        ? `✅ Đã tạo Key ${code} & đồng bộ lên Sheet KEY GPMB PD!`
+        : `🔑 Đã tạo Key ${code} (cục bộ).`);
+    }
+  };
+
+  // Chèn khung liên kết Google Sheets & nút Đồng bộ ngay trong Cổng Key (hình ảnh user vừa gửi)
+  function injectSheetSyncBarIntoKeyPortal() {
+    const havePane = document.getElementById("gKeyPaneHave");
+    if (!havePane || document.getElementById("pdPortalCloudSheetSyncBox")) return;
+
+    const currentUrl = getConfiguredKeySheetUrl();
+    const box = document.createElement("div");
+    box.id = "pdPortalCloudSheetSyncBox";
+    box.className = "pd-ks-cloud-box";
+    box.innerHTML = `
+      <div class="pd-ks-cloud-hd">
+        <span>📊 Đồng bộ Google Sheets KEY GPMB PD (tab NGUOI_DUNG)</span>
+        <a href="https://docs.google.com/spreadsheets/d/15pf-vmuBTQ3Ww-ByLhFma9GnhrLdNmv_O3Ku3vU9rJo/edit?gid=0#gid=0" target="_blank" rel="noopener noreferrer" style="color:#34d399;font-size:11px;text-decoration:underline;">Mở Sheet ↗</a>
+      </div>
+      <div class="pd-ks-cloud-row">
+        <input type="url" id="pdPortalSheetUrlInp" class="pd-ks-cloud-input" value="${escAttr(currentUrl)}" placeholder="Dán Web App URL..." />
+        <button type="button" class="pd-ks-btn-sync" onclick="window.pullAllKeysFromGoogleSheetNow()">↻ Tải Key</button>
+        <button type="button" class="pd-ks-btn-push" onclick="window.pushAllKeysToGoogleSheetNow()">↑ Đẩy Sheet</button>
+      </div>
+      <div id="pdPortalSheetStatus" style="font-size:11px;color:#9ae6b4;margin-top:5px;">Đã gắn sẵn link Web App KEY GPMB PD • Bấm Tải Key hoặc Đẩy Sheet để đồng bộ.</div>
+    `;
+
+    const savedHeading = document.getElementById("pdSavedKeysHeading");
+    if (savedHeading && savedHeading.parentNode === havePane) {
+      havePane.insertBefore(box, savedHeading);
+    } else {
+      havePane.appendChild(box);
+    }
+  }
+
+  // Đảm bảo URL mặc định luôn được lưu sẵn
+  if (!localStorage.getItem(KEY_SHEET_URL_STORAGE)) {
+    setConfiguredKeySheetUrl(DEFAULT_KEY_WEBAPP_URL);
+  }
+
+  const _origOpenKeyModal = window.openGpmbKeyModal;
+  window.openGpmbKeyModal = function() {
+    if (typeof _origOpenKeyModal === "function") _origOpenKeyModal.apply(this, arguments);
+    injectSheetSyncBarIntoKeyPortal();
+  };
+
+  window.addEventListener("DOMContentLoaded", () => {
+    setConfiguredKeySheetUrl(getConfiguredKeySheetUrl());
+    setTimeout(injectSheetSyncBarIntoKeyPortal, 350);
+  });
+})();
+</script>
+
 </body>
 </html>
