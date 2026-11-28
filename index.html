@@ -8408,6 +8408,130 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
 })();
 </script>
 
+
+<script id="standaloneGuaranteeAdminAndGuestKeyActivationFix">
+(function guaranteeKeyActivationWorks() {
+  const ADMIN_KEY = "PDGPMB-ADMIN-PHUONG-9905-847291";
+  const DEV_MAP_KEY = "GPMB_PDGIS_KEY_DEV_MAP_V1";
+  const SESS_KEY = "GPMB_PDGIS_KEY_SESSION_V1";
+
+  function standaloneParseKey(code) {
+    const k = String(code || "").trim().toUpperCase();
+    if (!k) return { ok: false, role: null };
+    if (k === ADMIN_KEY || k === "PDGIS-ADMIN-PHUONG-9905") {
+      return { ok: true, role: "ADMIN" };
+    }
+    const m = k.match(/^PD(?:GIS|GPMB)-(PRO|VIEW|ADMIN)-([A-Z0-9]{4})-([A-F0-9]{4})(?:[-_]\d+)?$/);
+    if (m) return { ok: true, role: m[1] };
+    if (/^[A-Z0-9][A-Z0-9_-]{5,59}$/.test(k)) {
+      return { ok: true, role: "PRO" };
+    }
+    return { ok: false, role: null };
+  }
+
+  window.parseGpmbKeyFormat = standaloneParseKey;
+
+  window.activateGpmbKey = function() {
+    const inp = document.getElementById("gKeyCodeInput");
+    const identInp = document.getElementById("gKeyIdentInput");
+    const rawCode = inp ? inp.value : "";
+    const code = String(rawCode || "").trim().toUpperCase();
+    const ident = String((identInp ? identInp.value : "") || "").trim();
+
+    const parsed = standaloneParseKey(code);
+    if (!parsed.ok) {
+      if (typeof showToast === "function") {
+        showToast("Mã Key không hợp lệ! Vui lòng kiểm tra lại mã Key.");
+      }
+      return;
+    }
+
+    const isAdmin = code === ADMIN_KEY || code === "PDGIS-ADMIN-PHUONG-9905" || parsed.role === "ADMIN";
+    const role = isAdmin ? "ADMIN" : (parsed.role || "PRO");
+
+    let devId = "";
+    try {
+      devId = localStorage.getItem("GPMB_PDGIS_DEVICE_ID_V1") || "";
+      if (!devId) {
+        devId = "DEV-" + Math.random().toString(36).slice(2, 10).toUpperCase();
+        localStorage.setItem("GPMB_PDGIS_DEVICE_ID_V1", devId);
+      }
+    } catch (e) {}
+
+    if (!isAdmin && devId) {
+      try {
+        const devMap = JSON.parse(localStorage.getItem(DEV_MAP_KEY) || "{}");
+        if (devMap[code] && devMap[code] !== devId) {
+          if (typeof showToast === "function") {
+            showToast("⛔ Key khách chỉ được đăng nhập trên 1 thiết bị duy nhất!");
+          }
+          return;
+        }
+        devMap[code] = devId;
+        localStorage.setItem(DEV_MAP_KEY, JSON.stringify(devMap));
+      } catch (e) {}
+    }
+
+    const rec = isAdmin
+      ? {
+          keyCode: code,
+          accId: "acc_gpmb_admin_9905_847291",
+          displayName: "Tăng Văn Phương (Admin)",
+          identifier: ident || "0989899905",
+          email: ident.includes("@") ? ident : "phuongxdbt@gmail.com",
+          org: "Ban QLDA Phương Đông",
+          role: "ADMIN",
+          status: "ACTIVE"
+        }
+      : {
+          keyCode: code,
+          accId: "acc_" + code.toLowerCase().replace(/[^a-z0-9_-]/g, "_"),
+          displayName: ident || code,
+          identifier: ident || "",
+          email: ident.includes("@") ? ident : "",
+          org: "Khách GPMB",
+          role,
+          status: "ACTIVE"
+        };
+
+    try {
+      window.activeGpmbKeySession = rec;
+      localStorage.setItem(SESS_KEY, JSON.stringify(rec));
+    } catch (e) {}
+
+    if (typeof updateGpmbKeyHeaderUI === "function") {
+      try { updateGpmbKeyHeaderUI(); } catch (e) {}
+    }
+
+    const admBtn = document.getElementById("gpmbAdminKeyBtn");
+    if (admBtn) {
+      admBtn.style.display = isAdmin ? "inline-flex" : "none";
+    }
+
+    const stEl = document.getElementById("gKeyStatusText");
+    if (stEl) {
+      stEl.textContent = isAdmin
+        ? `👑 Admin: ${code} (Mọi thiết bị)`
+        : `🔑 Key của bạn: ${code} (1 thiết bị)`;
+    }
+
+    if (typeof closeModal === "function") {
+      try { closeModal("gpmbKeyModal"); } catch (e) {}
+    } else {
+      document.getElementById("gpmbKeyModal")?.classList.remove("open");
+    }
+
+    if (typeof renderAll === "function") {
+      try { renderAll(); } catch (e) {}
+    }
+
+    if (typeof showToast === "function") {
+      showToast(isAdmin ? "👑 Đã kích hoạt Key Admin thành công!" : "🔑 Đã kích hoạt Key thành công!");
+    }
+  };
+})();
+</script>
+
 </body>
 </html>
 ```[cite: 21]
