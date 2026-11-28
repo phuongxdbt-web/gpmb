@@ -9403,8 +9403,7 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
 </script>
 
 
-<style id="grandGisStyleKeyPortalAndAdminCss">
-  /* Cổng kích hoạt Key kiểu PD GIS Pro */
+<style id="completeGrandKeyPortalAndAdminCss">
   .pd-gis-portal-card {
     background: #0b1628 !important;
     color: #f8fafc !important;
@@ -9568,8 +9567,6 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
     cursor: pointer;
     white-space: nowrap;
   }
-
-  /* Bảng Quản trị Key & Thống kê Người dùng hoành tráng kiểu PD GIS Pro */
   .pd-grand-adm-card {
     background: #0a1424 !important;
     color: #f8fafc !important;
@@ -9694,8 +9691,8 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
   }
 </style>
 
-<script id="grandGisStyleKeyPortalAnd5DigitManager">
-(function initGrandGisStyleKeySystem() {
+<script id="completeGrandGisKeySystemScript">
+(function initCompleteGrandGisKeySystem() {
   const ADMIN_KEY = "PDGPMB-ADMIN-PHUONG-9905-847291";
   const KEY_PREFIX = "PDGPMB-PHUONG-9905-";
   const REG_KEY = "GPMB_PDGIS_KEY_REGISTRY_V1";
@@ -9744,7 +9741,6 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
     return id;
   }
 
-  // Sinh mã Key 5 chữ số ngẫu nhiên theo mẫu PDGPMB-PHUONG-9905-xxxxx (không trùng dãy số bên GIS)
   function createRandom5DigitKey(existingSet) {
     const used = existingSet || new Set();
     for (let i = 0; i < 600; i++) {
@@ -9772,7 +9768,7 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
     if (/^PDGPMB-PHUONG-9905-\d{5}$/.test(k)) {
       return { ok: true, role: "PRO" };
     }
-    if (/^PD(?:GIS|GPMB)-(PRO|VIEW|ADMIN)-[A-Z0-9]{4}-[A-F0-9]{4}(?:[-_]\d+)?$/.test(k)) {
+    if (/^PD(?:GIS|GPMB)-(PRO|VIEW|ADMIN)-([A-Z0-9]{4})-([A-F0-9]{4})(?:[-_]\d+)?$/.test(k)) {
       const m = k.match(/^PD(?:GIS|GPMB)-(PRO|VIEW|ADMIN)-/);
       return { ok: true, role: m ? m[1] : "PRO" };
     }
@@ -9805,7 +9801,6 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
     return safeParse(localStorage.getItem(SESS_KEY) || "null", null);
   }
 
-  // Render Cổng Kích Hoạt Key kiểu PD GIS Pro (chạy mượt 100% không cần mở Sheet)
   function renderPortalModal() {
     const card = document.querySelector("#gpmbKeyModal .modal-card");
     if (!card) return;
@@ -9953,7 +9948,6 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
     window.activateGpmbKey();
   };
 
-  // Render Bảng Quản trị Key & Thống kê Người dùng hoành tráng (không cần mở Sheet)
   function renderGrandAdminModal() {
     const sess = getSessionSafe();
     if (!sess || !isAdminAccount(sess.keyCode, sess.role)) {
@@ -10121,7 +10115,7 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
     if (u) u.boundDeviceId = "";
     saveRegistrySafe(reg);
     window.__pdRenderAdmTableRows();
-    if (typeof showToast === "function") showToast(`Đã mở khóa thiết bị cho Key ${k} (sẵn sàng gắn 1 máy mới).`);
+    if (typeof showToast === "function") showToast(`Đã mở khóa thiết bị cho Key ${k}.`);
   };
 
   window.__pdDeleteGuestKey = function(code) {
@@ -10149,8 +10143,7 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
       u.role || "PRO", u.status || "ACTIVE", Number(u.openCount || 0),
       u.registeredAt || todayStr(), u.lastAccessAt || todayStr(), u.appVersion || "PD GPMB 1.1"
     ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","));
-    const blob = new Blob(["﻿" + [headers.join(","), ...rows].join("
-")], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob(["\uFEFF" + [headers.join(","), ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `Danh_Sach_Key_GPMB_${new Date().toISOString().slice(0, 10)}.csv`;
@@ -10297,7 +10290,6 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
     const role = adminUser ? "ADMIN" : ((rec && rec.role && !isAdminAccount(code, rec.role)) ? rec.role : "PRO");
     const devId = getDeviceIdSafe();
 
-    // Key khách chỉ đăng nhập trên 1 thiết bị duy nhất; Key Admin đăng nhập mọi thiết bị
     if (!adminUser) {
       const devMap = safeParse(localStorage.getItem(DEV_MAP_KEY) || "{}", {});
       if (devMap[code] && devMap[code] !== devId) {
@@ -10431,6 +10423,162 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
 })();
 </script>
 
+
+<style id="unlicensedFeatureGateBannerStyle">
+  .pd-gate-alert-box {
+    position: fixed;
+    bottom: 64px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 4800;
+    background: #0f172a;
+    color: #f8fafc;
+    border: 1.5px solid #fbbf24;
+    border-radius: 12px;
+    padding: 9px 14px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
+    display: none;
+    align-items: center;
+    gap: 10px;
+    max-width: 94vw;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .pd-gate-alert-box.open {
+    display: flex;
+  }
+  .pd-gate-open-key-btn {
+    background: #10b981;
+    color: #032219;
+    border: 1px solid #34d399;
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 11.5px;
+    font-weight: 900;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .pd-gate-dismiss-btn {
+    background: transparent;
+    color: #94a3b8;
+    border: 0;
+    font-size: 14px;
+    font-weight: 900;
+    cursor: pointer;
+    padding: 0 4px;
+  }
+</style>
+
+<script id="thirtyPercentSignatureFeatureKeyGateScript">
+(function initThirtyPercentFeatureKeyGate() {
+  const SESS_STORAGE = "GPMB_PDGIS_KEY_SESSION_V1";
+  let alertTimer = null;
+
+  function hasValidActiveKey() {
+    try {
+      if (typeof activeGpmbKeySession !== "undefined" && activeGpmbKeySession && String(activeGpmbKeySession.keyCode || "").trim()) {
+        return true;
+      }
+      const raw = localStorage.getItem(SESS_STORAGE);
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      return Boolean(parsed && String(parsed.keyCode || "").trim());
+    } catch (e) {
+      return false;
+    }
+  }
+
+  window.hasActiveGpmbKey = hasValidActiveKey;
+
+  function ensureGateAlertBox() {
+    if (document.getElementById("pdGateAlertBox")) return;
+    const div = document.createElement("div");
+    div.id = "pdGateAlertBox";
+    div.className = "pd-gate-alert-box";
+    div.innerHTML = `
+      <span id="pdGateAlertText">🔒 Tính năng này yêu cầu kích hoạt Mã Key.</span>
+      <button type="button" class="pd-gate-open-key-btn" onclick="window.__pdGateGoKeyPortal()">🔑 Nhập / Xin Key</button>
+      <button type="button" class="pd-gate-dismiss-btn" onclick="window.__pdGateHideAlert()">✕</button>
+    `;
+    document.body.appendChild(div);
+  }
+
+  window.__pdGateHideAlert = function() {
+    document.getElementById("pdGateAlertBox")?.classList.remove("open");
+  };
+
+  window.__pdGateGoKeyPortal = function() {
+    window.__pdGateHideAlert();
+    if (typeof openGpmbKeyModal === "function") {
+      openGpmbKeyModal();
+    } else if (typeof openModal === "function") {
+      openModal("gpmbKeyModal");
+    }
+  };
+
+  function blockWithKeyNotice(featureLabel) {
+    ensureGateAlertBox();
+    const box = document.getElementById("pdGateAlertBox");
+    const txt = document.getElementById("pdGateAlertText");
+    const msg = `🔒 "${featureLabel}" cần có Key để sử dụng! Vui lòng kích hoạt Key.`;
+    if (txt) txt.textContent = msg;
+    if (box) box.classList.add("open");
+    if (typeof showToast === "function") showToast(msg);
+    clearTimeout(alertTimer);
+    alertTimer = setTimeout(() => {
+      box?.classList.remove("open");
+    }, 4500);
+  }
+
+  function wrapFeatureWithKeyGate(fnName, featureLabel) {
+    const fn = window[fnName];
+    if (typeof fn !== "function" || fn._keyGated) return;
+    const wrapped = function() {
+      if (!hasValidActiveKey()) {
+        blockWithKeyNotice(featureLabel);
+        return;
+      }
+      return fn.apply(this, arguments);
+    };
+    wrapped._keyGated = true;
+    window[fnName] = wrapped;
+  }
+
+  function applyAllFeatureGates() {
+    const gatedMap = [
+      ["openEditModal", "Sửa / Thêm hồ sơ thửa đất"],
+      ["saveEditingParcel", "Lưu thông tin thửa đất"],
+      ["deleteEditingParcel", "Xóa hồ sơ thửa đất"],
+      ["toggleParcelFlag", "Cập nhật hiện trạng GPMB"],
+      ["toggleParcelCenterTick", "Tick chọn & điều khiển thửa"],
+      ["__pdPqToggleField", "Đổi trạng thái trên bảng nhanh"],
+      ["__pdPqChangeColor", "Chọn màu thửa riêng"],
+      ["applyGpmbAddonColors", "Đổi màu từng trạng thái GPMB"],
+      ["__pdChangeKiemDemColor", "Đổi màu trạng thái Kiểm đếm"],
+      ["syncStyleDockFromUI", "Tùy chỉnh màu & nét ranh/thửa"],
+      ["toggleDrawParcelMode", "Vẽ khoanh thửa đất mới"],
+      ["toggleDrawProjectBoundaryMode", "Vẽ khung ranh dự án"],
+      ["handleImportKmzFile", "Nạp file KMZ / KML / GeoJSON"],
+      ["handleImportProjectBoundary", "Nạp ranh giới dự án"],
+      ["deleteSelectedKmzLayerNow", "Xóa lớp KMZ"],
+      ["purgeAllKmzAndBoundariesNow", "Xóa toàn bộ lớp & ranh"],
+      ["pullFromGoogleSheets", "Tải dữ liệu từ Google Sheets"],
+      ["flushSyncQueue", "Đồng bộ dữ liệu lên Sheets"],
+      ["pushAllParcelsToGoogleSheets", "Đẩy toàn bộ dữ liệu lên Sheets"],
+      ["exportCsvReport", "Xuất báo cáo CSV"]
+    ];
+
+    gatedMap.forEach(([fnName, label]) => wrapFeatureWithKeyGate(fnName, label));
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    ensureGateAlertBox();
+    applyAllFeatureGates();
+    setTimeout(applyAllFeatureGates, 350);
+    setTimeout(applyAllFeatureGates, 900);
+  });
+})();
+</script>
+
 </body>
 </html>
-```[cite: 21]
