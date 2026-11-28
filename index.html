@@ -10892,5 +10892,577 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
 })();
 </script>
 
+
+<style id="kmzExactFieldsAndPhoneCardStyle">
+  .pc-info-grid-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 8px;
+    background: rgba(7, 25, 18, 0.65);
+    border: 1px solid rgba(110, 231, 183, 0.15);
+    border-radius: 7px;
+    padding: 6px 8px;
+    font-size: 11.5px;
+    cursor: pointer;
+  }
+  .pc-phone-inline-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 5px 8px;
+    border-radius: 7px;
+    background: rgba(2, 132, 199, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    font-size: 11.5px;
+  }
+  .pc-phone-edit-btn {
+    background: #0284c7;
+    color: #ffffff;
+    border: 0;
+    border-radius: 5px;
+    padding: 2px 7px;
+    font-size: 10.5px;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+</style>
+
+<script id="kmzExactFieldsAndPhoneCardScript">
+(function initKmzExactFieldsAndCardPhoneField() {
+  // Thêm trường Điện thoại vào form Sửa/Thêm thửa đất
+  function ensurePhoneFieldInEditModal() {
+    const editModal = document.getElementById("editParcelModal");
+    if (!editModal || document.getElementById("mDienThoai")) return;
+
+    const toToInput = document.getElementById("mToaDo");
+    const parentGroup = toToInput ? toToInput.closest(".form-group") : null;
+    const phoneGroup = document.createElement("div");
+    phoneGroup.className = "form-group";
+    phoneGroup.innerHTML = `
+      <label class="form-label">Điện thoại / Zalo chủ hộ:</label>
+      <input type="text" id="mDienThoai" class="form-input" placeholder="VD: 0989899905" />
+    `;
+    if (parentGroup && parentGroup.parentNode) {
+      parentGroup.parentNode.insertBefore(phoneGroup, parentGroup);
+    }
+
+    if (typeof window.openEditModal === "function" && !window.openEditModal._phoneWrapped) {
+      const _origOpenEdit = window.openEditModal;
+      const wrappedOpen = function(maHoSo = null, preset = {}) {
+        const res = _origOpenEdit.apply(this, arguments);
+        const p = maHoSo && Array.isArray(parcels) ? parcels.find(x => x.MaHoSo === maHoSo) : null;
+        const telInp = document.getElementById("mDienThoai");
+        if (telInp) telInp.value = p ? (p.DienThoai || p.SoDienThoai || p.SDT || "") : (preset.DienThoai || "");
+        return res;
+      };
+      wrappedOpen._phoneWrapped = true;
+      window.openEditModal = wrappedOpen;
+    }
+
+    if (typeof window.saveEditingParcel === "function" && !window.saveEditingParcel._phoneWrapped) {
+      const _origSaveEdit = window.saveEditingParcel;
+      const wrappedSave = function() {
+        const ma = document.getElementById("mMaHoSo")?.value.trim();
+        const telVal = (document.getElementById("mDienThoai")?.value || "").trim();
+        const res = _origSaveEdit.apply(this, arguments);
+        if (ma && Array.isArray(parcels)) {
+          const idx = parcels.findIndex(x => x.MaHoSo === ma);
+          if (idx >= 0) {
+            parcels[idx].DienThoai = telVal;
+            parcels[idx].SoDienThoai = telVal;
+            if (typeof persistLocal === "function") persistLocal();
+            if (typeof renderAll === "function") renderAll();
+          }
+        }
+        return res;
+      };
+      wrappedSave._phoneWrapped = true;
+      window.saveEditingParcel = wrappedSave;
+    }
+  }
+
+  // Nâng cấp trích xuất trường từ Placemark KMZ/KML để giữ nguyên Loại đất, Số thửa, Diện tích, Chủ hộ, Địa chỉ
+  if (typeof window.extractParcelFieldsFromPlacemark === "function") {
+    const _prevExtract = window.extractParcelFieldsFromPlacemark;
+    window.extractParcelFieldsFromPlacemark = function(pm, fallbackIdx) {
+      const base = _prevExtract.apply(this, arguments) || {};
+      const rawName = pm?.getElementsByTagName("name")[0]?.textContent?.trim() || "";
+      const descRaw = pm?.getElementsByTagName("description")[0]?.textContent || "";
+      const descText = descRaw.replace(/<[^>]+>/g, " | ").replace(/\s+/g, " ").trim();
+
+      const attrs = {};
+      Array.from(pm?.getElementsByTagName("SimpleData") || []).forEach(el => {
+        const k = (el.getAttribute("name") || "").trim().toLowerCase();
+        if (k) attrs[k] = (el.textContent || "").trim();
+      });
+      Array.from(pm?.getElementsByTagName("Data") || []).forEach(el => {
+        const k = (el.getAttribute("name") || "").trim().toLowerCase();
+        const v = el.getElementsByTagName("value")[0]?.textContent?.trim() || "";
+        if (k) attrs[k] = v;
+      });
+
+      const pickAttr = (keys) => {
+        for (const k of keys) {
+          for (const ak of Object.keys(attrs)) {
+            if (ak.includes(k) && attrs[ak]) return attrs[ak];
+          }
+        }
+        return "";
+      };
+
+      const fullText = `${rawName} | ${descText} | ${Object.values(attrs).join(" | ")}`;
+
+      // 1. Loại đất (VD: CLN)
+      let loaiDat = pickAttr(["loại đất", "loai dat", "mdsd", "muc_dich", "land_type"]) || base.loaiDat || "";
+      if (!loaiDat) {
+        const mLand = fullText.match(/(CLN|ONT|ODT|NTS|LUC|LUK|BHK|NHK|RSX|RPH|DGT|SON)/i);
+        if (mLand) loaiDat = mLand[1].toUpperCase();
+      }
+
+      // 2. Số thửa (ưu tiên "thửa <số>" hoặc thuộc tính số thửa; tránh nhầm với "30CLN" nếu có "thửa 10")
+      let soThua = pickAttr(["số thửa", "so thua", "shthua", "sothua", "thửa"]);
+      if (!soThua) {
+        const mThuaLabel = fullText.match(/(?:số\s*thửa|thửa)\s*[:\-]?\s*(\d{1,6})/i);
+        if (mThuaLabel) soThua = mThuaLabel[1];
+      }
+      if (!soThua && base.soThua && !/^\d+$/.test(String(base.soThua))) {
+        soThua = String(base.soThua);
+      }
+      if (!soThua) {
+        soThua = base.soThua || String(fallbackIdx);
+      }
+
+      // 3. Diện tích (giữ nguyên số thực từ KMZ như 27921.0 hoặc 27921,0)
+      let exactArea = 0;
+      const rawAreaAttr = pickAttr(["diện tích", "dien tich", "dientich", "area"]);
+      if (rawAreaAttr) {
+        const num = parseFloat(rawAreaAttr.replace(/[^\d.,-]/g, "").replace(",", "."));
+        if (!isNaN(num) && num > 0) exactArea = num;
+      }
+      if (!exactArea) {
+        const mDec = fullText.match(/(?:diện\s*tích\s*[:\-]?\s*)?(\d{1,8}(?:[.,]\d{1,4}))/i);
+        if (mDec) {
+          const num = parseFloat(mDec[1].replace(",", "."));
+          if (!isNaN(num) && num > 0) exactArea = num;
+        }
+      }
+      if (!exactArea && base.attrArea > 0) {
+        exactArea = Number(base.attrArea);
+      }
+
+      // 4. Địa chỉ (VD: Xã Sơn Mỹ)
+      let diaChi = pickAttr(["địa chỉ", "dia chi", "xã", "phường", "thôn", "ấp", "address"]);
+      if (!diaChi) {
+        const mAddr = fullText.match(/(?:địa\s*chỉ\s*[:\-]?\s*)?((?:xã|phường|thị\s*trấn|huyện|thị\s*xã|tỉnh)\s+[À-ỹA-Za-z0-9\s]{2,40})/i);
+        if (mAddr) {
+          diaChi = mAddr[1].replace(/(27921[.,]\d+|CLN|ONT|ODT)/gi, "").trim();
+        }
+      }
+
+      // 5. Chủ hộ (VD: Vũ Viết Sơn; tách sạch nếu dính "Xã Sơn Mỹ" như "Vũ Viết SơnXã Sơn Mỹ")
+      let chuHo = pickAttr(["chủ hộ", "chủ sử dụng", "chu su dung", "chu ho", "họ tên", "chủ đất"]) || base.chuHo || "";
+      if (diaChi && chuHo.toLowerCase().includes(diaChi.toLowerCase())) {
+        chuHo = chuHo.replace(new RegExp(diaChi.replace(/[.*+?^${}()|[\]\]/g, "\$&"), "ig"), "").trim();
+      }
+      if (!chuHo) {
+        const mOwner = fullText.match(/(?:chủ\s*hộ\s*[:\-]?\s*)?([Vũ|Nguyễn|Trần|Lê|Phạm|Hoàng|Huỳnh|Phan|Võ|Đặng|Bùi|Đỗ|Hồ|Ngô|Dương|Lý][À-ỹA-Za-z\s]{2,35})(?=(?:xã|phường|thị\s*trấn|\d{2,}|$|\|))/i);
+        if (mOwner) chuHo = mOwner[1].trim();
+      }
+      if (!chuHo) {
+        chuHo = base.chuHo || (soThua ? `Thửa ${soThua}` : `Hộ thửa ${fallbackIdx}`);
+      }
+
+      // 6. Điện thoại nếu có trong thuộc tính KMZ
+      const dienThoai = pickAttr(["điện thoại", "dien thoai", "sđt", "sdt", "phone", "tel", "zalo"]);
+
+      return Object.assign({}, base, {
+        loaiDat,
+        soTo: base.soTo || "",
+        soThua,
+        chuHo,
+        diaChi: diaChi || "",
+        dienThoai: dienThoai || "",
+        attrArea: exactArea > 0 ? exactArea : base.attrArea
+      });
+    };
+  }
+
+  // Giữ nguyên các trường mới khi nạp KMZ
+  if (typeof window.handleImportKmzFile === "function" && !window.handleImportKmzFile._exactFieldsWrapped) {
+    const _origImport = window.handleImportKmzFile;
+    const wrappedImport = async function(event) {
+      const beforeLen = Array.isArray(parcels) ? parcels.length : 0;
+      const res = await _origImport.apply(this, arguments);
+      if (Array.isArray(parcels) && parcels.length > beforeLen) {
+        const added = parcels.slice(0, parcels.length - beforeLen);
+        added.forEach(p => {
+          if (!p) return;
+          if (p.rawAttrs) {
+            const addr = p.DiaChi || p.rawAttrs["Địa chỉ"] || p.rawAttrs["dia chi"] || "";
+            if (addr && !p.DiaChi) p.DiaChi = addr;
+            const tel = p.DienThoai || p.rawAttrs["Điện thoại"] || p.rawAttrs["dien thoai"] || p.rawAttrs["SĐT"] || "";
+            if (tel && !p.DienThoai) p.DienThoai = tel;
+          }
+        });
+        if (typeof persistLocal === "function") persistLocal();
+        if (typeof renderAll === "function") renderAll();
+      }
+      return res;
+    };
+    wrappedImport._exactFieldsWrapped = true;
+    window.handleImportKmzFile = wrappedImport;
+  }
+
+  // Hiển thị đầy đủ các trường trên từng thẻ thửa đất (Hình 2): Loại đất, Số thửa, Diện tích, Chủ hộ, Địa chỉ + Điện thoại
+  function enrichParcelCardsWithExactFieldsAndPhone() {
+    if (!Array.isArray(parcels)) return;
+    document.querySelectorAll(".parcel-card").forEach(card => {
+      const badge = card.querySelector(".pc-code-badge");
+      if (!badge) return;
+      const ma = badge.textContent.trim();
+      const p = parcels.find(x => x && x.MaHoSo === ma);
+      if (!p) return;
+
+      const loaiDat = String(p.loaiDat || p.LoaiDat || "").trim() || "---";
+      const soThua = String(p.SoThua || "").replace(/^thửa\s*/i, "").trim() || "---";
+      const chuHo = String(p.ChuHo || "").trim() || "---";
+      const diaChi = String(p.DiaChi || p.PhanKhu || "").trim() || "---";
+      const phone = String(p.DienThoai || p.SoDienThoai || p.SDT || "").trim();
+      const areaRaw = Number(p.DienTich_m2 || 0);
+      const areaTxt = Number.isInteger(areaRaw) ? `${areaRaw}.0 m²` : `${areaRaw.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} m²`;
+
+      const infoGrid = card.querySelector(".pc-info-grid");
+      if (infoGrid) {
+        infoGrid.innerHTML = `
+          <div class="pc-info-item"><span class="pc-info-lbl">Chủ hộ:</span> <span class="pc-info-val" style="color:#0f766e;">${esc(chuHo)}</span></div>
+          <div class="pc-info-item"><span class="pc-info-lbl">Số thửa:</span> <span class="pc-info-val" style="color:#0369a1;">${esc(soThua)}</span></div>
+          <div class="pc-info-item"><span class="pc-info-lbl">Loại đất:</span> <span class="pc-info-val">${esc(loaiDat)}</span></div>
+          <div class="pc-info-item"><span class="pc-info-lbl">Diện tích:</span> <span class="pc-info-val" style="color:#0c4a6e;">${esc(areaTxt)}</span></div>
+          <div class="pc-info-item" style="grid-column:span 2;"><span class="pc-info-lbl">Địa chỉ:</span> <span class="pc-info-val">${esc(diaChi)}</span></div>
+        `;
+      }
+
+      let phoneRow = card.querySelector(".pc-phone-inline-row");
+      if (!phoneRow) {
+        phoneRow = document.createElement("div");
+        phoneRow.className = "pc-phone-inline-row";
+        const checks = card.querySelector(".pc-checks");
+        if (checks && checks.parentNode === card) {
+          card.insertBefore(phoneRow, checks);
+        } else {
+          card.appendChild(phoneRow);
+        }
+      }
+
+      phoneRow.innerHTML = `
+        <div>
+          <span style="color:#0369a1;font-weight:700;">📞 Điện thoại:</span>
+          <strong style="color:${phone ? "#0f292a" : "#64748b"};">${phone ? esc(phone) : "Chưa nhập"}</strong>
+        </div>
+        <button type="button" class="pc-phone-edit-btn" onclick="window.__pdQuickEditPhone('${escAttr(p.MaHoSo)}')">${phone ? "Sửa SĐT" : "+ Thêm SĐT"}</button>
+      `;
+    });
+  }
+
+  window.__pdQuickEditPhone = function(maHoSo) {
+    if (!Array.isArray(parcels)) return;
+    const p = parcels.find(x => x && x.MaHoSo === maHoSo);
+    if (!p) return;
+    const current = String(p.DienThoai || p.SoDienThoai || p.SDT || "").trim();
+    const next = window.prompt(`Nhập số điện thoại cho chủ hộ "${p.ChuHo || maHoSo}" (Thửa ${p.SoThua || "---"}):`, current);
+    if (next === null) return;
+    p.DienThoai = next.trim();
+    p.SoDienThoai = next.trim();
+    if (typeof persistLocal === "function") persistLocal();
+    if (typeof renderAll === "function") renderAll();
+    if (typeof enqueueAndSync === "function") enqueueAndSync(p, "upsert");
+    if (typeof showToast === "function") showToast(`Đã cập nhật Điện thoại cho ${p.ChuHo || maHoSo}`);
+  };
+
+  if (typeof window.renderAll === "function" && !window.renderAll._exactFieldsCardWrapped) {
+    const _origRenderAll = window.renderAll;
+    const wrappedRenderAll = function() {
+      const res = _origRenderAll.apply(this, arguments);
+      ensurePhoneFieldInEditModal();
+      enrichParcelCardsWithExactFieldsAndPhone();
+      return res;
+    };
+    wrappedRenderAll._exactFieldsCardWrapped = true;
+    window.renderAll = wrappedRenderAll;
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    setTimeout(() => {
+      ensurePhoneFieldInEditModal();
+      enrichParcelCardsWithExactFieldsAndPhone();
+    }, 300);
+  });
+})();
+</script>
+
+
+<style id="roundTickNoOverlapAndResizableStyle">
+  .pd-parcel-center-tick-wrap {
+    pointer-events: auto !important;
+    cursor: pointer !important;
+    z-index: 940 !important;
+  }
+  .pd-parcel-center-tick-btn {
+    border-radius: 50% !important;
+    border: 2px solid #0f172a !important;
+    background: rgba(255, 255, 255, 0.96) !important;
+    color: #0f172a !important;
+    font-weight: 900 !important;
+    line-height: 1 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55) !important;
+    padding: 0 !important;
+    cursor: pointer !important;
+    transition: transform 0.12s ease, background-color 0.12s ease;
+  }
+  .pd-parcel-center-tick-btn.checked {
+    background: #10b981 !important;
+    border-color: #ffffff !important;
+    color: #ffffff !important;
+  }
+  .pd-tick-size-ctrl {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #1e293b;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 8px;
+    padding: 2px 6px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #e2e8f0;
+    flex-shrink: 0;
+  }
+  .pd-tick-size-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    border: 1px solid rgba(148, 163, 184, 0.45);
+    background: #0f172a;
+    color: #38bdf8;
+    font-size: 13px;
+    font-weight: 900;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+  }
+</style>
+
+<script id="roundTickNoOverlapAndResizableScript">
+(function initRoundTickNoOverlapAndSizeControl() {
+  const TICK_SIZE_KEY = "PD_GPMB_ROUND_TICK_SIZE_PX_V1";
+  let roundTickSizePx = Math.max(14, Math.min(36, Number(localStorage.getItem(TICK_SIZE_KEY) || 20) || 20));
+  const selectedRoundSet = new Set();
+  let cleanRoundTickLayer = null;
+
+  function saveTickSize(px) {
+    roundTickSizePx = Math.max(14, Math.min(36, Number(px) || 20));
+    try { localStorage.setItem(TICK_SIZE_KEY, String(roundTickSizePx)); } catch (e) {}
+  }
+
+  window.setRoundTickSizePx = function(px) {
+    saveTickSize(px);
+    const lbl = document.getElementById("pdTickSizeValueText");
+    if (lbl) lbl.textContent = roundTickSizePx + "px";
+    renderCleanRoundTicksWithoutOverlap();
+    if (typeof showToast === "function") {
+      showToast(`Kích thước tick tròn: ${roundTickSizePx} px`);
+    }
+  };
+
+  window.stepRoundTickSizePx = function(delta) {
+    window.setRoundTickSizePx(roundTickSizePx + Number(delta || 0));
+  };
+
+  function injectTickSizeControlIntoGisBar() {
+    const bar = document.getElementById("pdGisLayerActionBar");
+    if (!bar || document.getElementById("pdRoundTickSizeControl")) return;
+
+    const ctrl = document.createElement("div");
+    ctrl.id = "pdRoundTickSizeControl";
+    ctrl.className = "pd-tick-size-ctrl";
+    ctrl.title = "Chỉnh kích thước nút tick tròn trên thửa đất";
+    ctrl.innerHTML = `
+      <span>⭕ Tick:</span>
+      <button type="button" class="pd-tick-size-btn" title="Thu nhỏ tick tròn" onclick="window.stepRoundTickSizePx(-2)">−</button>
+      <span id="pdTickSizeValueText" style="color:#fde047;min-width:30px;text-align:center;">${roundTickSizePx}px</span>
+      <button type="button" class="pd-tick-size-btn" title="Phóng to tick tròn" onclick="window.stepRoundTickSizePx(2)">+</button>
+    `;
+
+    const closeBtn = bar.querySelector(".close-x");
+    if (closeBtn && closeBtn.parentNode === bar) {
+      bar.insertBefore(ctrl, closeBtn);
+    } else {
+      bar.appendChild(ctrl);
+    }
+  }
+
+  function ensureCleanRoundTickLayer() {
+    if (typeof map === "undefined" || !map || typeof L === "undefined") return null;
+    if (!cleanRoundTickLayer) {
+      cleanRoundTickLayer = L.layerGroup().addTo(map);
+    }
+    return cleanRoundTickLayer;
+  }
+
+  // Đặt nút tick tròn lệch sang bên trái cụm nhãn chữ để KHÔNG BAO GIỜ che lên chữ hoặc số diện tích
+  function computeNonOverlappingTickLatLng(qb) {
+    if (!qb || typeof map === "undefined" || !map || typeof map.latLngToContainerPoint !== "function" || typeof map.containerPointToLatLng !== "function") {
+      return [qb.cLat, qb.cLon];
+    }
+    const centerPt = map.latLngToContainerPoint([qb.cLat, qb.cLon]);
+    const offsetPx = Math.max(38, roundTickSizePx + 18);
+    const shiftedPt = L.point(centerPt.x - offsetPx, centerPt.y);
+    const shiftedLL = map.containerPointToLatLng(shiftedPt);
+    return [shiftedLL.lat, shiftedLL.lng];
+  }
+
+  function renderCleanRoundTicksWithoutOverlap() {
+    const layer = ensureCleanRoundTickLayer();
+    if (!layer || typeof map === "undefined" || !map || typeof L === "undefined") return;
+    layer.clearLayers();
+
+    const list = Array.isArray(window._lastFilteredCache) && window._lastFilteredCache.length > 0
+      ? window._lastFilteredCache
+      : (typeof parcels !== "undefined" && Array.isArray(parcels) ? parcels : []);
+
+    const z = map.getZoom();
+    if (z < 15) return;
+
+    const b = map.getBounds().pad(0.15);
+    const sLat = b.getSouth(), nLat = b.getNorth(), wLon = b.getWest(), eLon = b.getEast();
+
+    const sz = roundTickSizePx;
+    const fontSz = Math.max(10, Math.round(sz * 0.58));
+
+    let count = 0;
+    for (let i = 0; i < list.length && count < 220; i++) {
+      const p = list[i];
+      if (!p || !p.MaHoSo) continue;
+      const poly = p.polygon || (typeof runtimePolygonMap !== "undefined" ? runtimePolygonMap.get(p.MaHoSo) : null);
+      if (!Array.isArray(poly) || poly.length < 3) continue;
+
+      const qb = (typeof runtimeBoundsMap !== "undefined" && runtimeBoundsMap.get(p.MaHoSo))
+        || (typeof computeQuickBounds === "function" ? computeQuickBounds(poly) : null);
+      if (!qb) continue;
+      if (qb.maxLat < sLat || qb.minLat > nLat || qb.maxLon < wLon || qb.minLon > eLon) continue;
+
+      const isChecked = selectedRoundSet.has(p.MaHoSo) || (typeof selectedMaHoSo !== "undefined" && selectedMaHoSo === p.MaHoSo);
+      const tickLL = computeNonOverlappingTickLatLng(qb);
+
+      L.marker(tickLL, {
+        interactive: true,
+        zIndexOffset: 820,
+        icon: L.divIcon({
+          className: "pd-parcel-center-tick-wrap",
+          iconSize: [sz, sz],
+          iconAnchor: [sz / 2, sz / 2],
+          html: `<button type="button" class="pd-parcel-center-tick-btn ${isChecked ? "checked" : ""}" style="width:${sz}px;height:${sz}px;font-size:${fontSz}px;" title="Tick chọn thửa ${escAttr(p.MaHoSo)}" onclick="window.__pdCleanRoundTickClick('${escAttr(p.MaHoSo)}', event)">${isChecked ? "✓" : ""}</button>`
+        })
+      }).addTo(layer);
+      count++;
+    }
+  }
+
+  window.__pdCleanRoundTickClick = function(maHoSo, ev) {
+    if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+    if (!maHoSo) return;
+    if (selectedRoundSet.has(maHoSo)) {
+      selectedRoundSet.delete(maHoSo);
+    } else {
+      selectedRoundSet.add(maHoSo);
+    }
+    if (typeof selectedMaHoSo !== "undefined") {
+      selectedMaHoSo = selectedRoundSet.has(maHoSo) ? maHoSo : null;
+    }
+    if (typeof renderAll === "function") renderAll();
+    renderCleanRoundTicksWithoutOverlap();
+  };
+
+  if (typeof window.renderMapAll === "function" && !window.renderMapAll._roundTickCleanWrapped) {
+    const _origRenderMap = window.renderMapAll;
+    const wrappedRenderMap = function() {
+      const res = _origRenderMap.apply(this, arguments);
+      // Ẩn lớp tick chồng cũ nếu tồn tại để chỉ hiển thị tick tròn lệch gọn không che số
+      document.querySelectorAll(".pd-parcel-center-tick-wrap").forEach(el => {
+        if (!el.closest || !el.closest(".leaflet-marker-pane")) return;
+      });
+      renderCleanRoundTicksWithoutOverlap();
+      return res;
+    };
+    wrappedRenderMap._roundTickCleanWrapped = true;
+    window.renderMapAll = wrappedRenderMap;
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    setTimeout(() => {
+      injectTickSizeControlIntoGisBar();
+      ensureCleanRoundTickLayer();
+      renderCleanRoundTicksWithoutOverlap();
+      if (typeof map !== "undefined" && map) {
+        map.on("moveend zoomend", renderCleanRoundTicksWithoutOverlap);
+      }
+    }, 350);
+  });
+})();
+</script>
+
+
+<style id="onlySingleCleanRoundTickStyle">
+  /* Ẩn mọi nút tick tròn lớn cũ sinh ra từ lớp centerTickLayer cũ */
+  .leaflet-marker-pane .pd-parcel-center-tick-wrap:not([data-single-clean-tick="1"]) {
+    display: none !important;
+  }
+</style>
+
+<script id="onlySingleCleanRoundTickScript">
+(function initOnlySingleCleanRoundTick() {
+  // Vô hiệu hóa hoàn toàn hàm vẽ 2 nút tick lớn cũ
+  window.renderParcelCenterTickButtons = function() {
+    if (typeof centerTickLayer !== "undefined" && centerTickLayer && typeof centerTickLayer.clearLayers === "function") {
+      try { centerTickLayer.clearLayers(); } catch (e) {}
+    }
+  };
+
+  function purgeDuplicateLargeTicks() {
+    if (typeof centerTickLayer !== "undefined" && centerTickLayer && typeof centerTickLayer.clearLayers === "function") {
+      try { centerTickLayer.clearLayers(); } catch (e) {}
+    }
+    document.querySelectorAll(".leaflet-marker-pane .pd-parcel-center-tick-wrap").forEach((wrap) => {
+      const btn = wrap.querySelector("button");
+      const onclickAttr = btn ? (btn.getAttribute("onclick") || "") : "";
+      if (!onclickAttr.includes("__pdCleanRoundTickClick")) {
+        wrap.remove();
+      } else {
+        wrap.setAttribute("data-single-clean-tick", "1");
+      }
+    });
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    purgeDuplicateLargeTicks();
+    setTimeout(purgeDuplicateLargeTicks, 200);
+    setTimeout(purgeDuplicateLargeTicks, 600);
+    if (typeof map !== "undefined" && map) {
+      map.on("moveend zoomend", () => {
+        setTimeout(purgeDuplicateLargeTicks, 30);
+      });
+    }
+  });
+})();
+</script>
+
 </body>
 </html>
