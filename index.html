@@ -10580,5 +10580,317 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
 })();
 </script>
 
+
+<style id="forceCleanModalCloseAndDarkPortalStyle">
+  .modal-backdrop:not(.open) {
+    display: none !important;
+  }
+  .modal-backdrop.open {
+    display: flex !important;
+  }
+  .pd-force-close-x {
+    background: #dc2626 !important;
+    color: #ffffff !important;
+    border: 1.5px solid #fca5a5 !important;
+    border-radius: 8px !important;
+    padding: 4px 10px !important;
+    font-size: 13px !important;
+    font-weight: 900 !important;
+    cursor: pointer !important;
+    line-height: 1.1 !important;
+    opacity: 1 !important;
+    z-index: 10 !important;
+  }
+</style>
+
+<script id="forceCleanModalCloseAndNewPortalScript">
+(function initForceModalCloseAndNewPortal() {
+  const ADMIN_KEY = "PDGPMB-ADMIN-PHUONG-9905-847291";
+  const KEY_PREFIX = "PDGPMB-PHUONG-9905-";
+  const REG_KEY = "GPMB_PDGIS_KEY_REGISTRY_V1";
+  const SESS_KEY = "GPMB_PDGIS_KEY_SESSION_V1";
+  const DEV_ID_KEY = "GPMB_PDGIS_DEVICE_ID_V1";
+  const DEV_MAP_KEY = "GPMB_PDGIS_KEY_DEV_MAP_V1";
+
+  const ADMIN_REC = {
+    keyCode: ADMIN_KEY,
+    accId: "acc_gpmb_admin_9905_847291",
+    displayName: "Tăng Văn Phương (Admin)",
+    identifier: "0989899905",
+    email: "phuongxdbt@gmail.com",
+    org: "Ban QLDA Phương Đông",
+    role: "ADMIN",
+    status: "ACTIVE",
+    openCount: 1,
+    registeredAt: "27/11/2026",
+    lastAccessAt: "28/11/2026",
+    appVersion: "PD GPMB 1.1",
+    boundDeviceId: "ALL_DEVICES"
+  };
+
+  function parseJ(raw, fb) {
+    try { return JSON.parse(raw); } catch (e) { return fb; }
+  }
+
+  function isAdm(code, role) {
+    const k = String(code || "").trim().toUpperCase();
+    const r = String(role || "").trim().toUpperCase();
+    return r === "ADMIN" || k === ADMIN_KEY || k === "PDGIS-ADMIN-PHUONG-9905";
+  }
+
+  function getDev() {
+    if (typeof getGpmbDeviceId === "function") return getGpmbDeviceId();
+    let d = localStorage.getItem(DEV_ID_KEY) || "";
+    if (!d) {
+      d = "DEV-" + Math.random().toString(36).slice(2, 10).toUpperCase();
+      localStorage.setItem(DEV_ID_KEY, d);
+    }
+    return d;
+  }
+
+  function getReg() {
+    let arr = parseJ(localStorage.getItem(REG_KEY) || "[]", []);
+    if (!Array.isArray(arr)) arr = [];
+    arr = arr.filter(u => u && u.keyCode && String(u.keyCode).trim().toUpperCase() !== "PDGIS-ADMIN-PHUONG-9905");
+    if (!arr.some(u => String(u.keyCode || "").trim().toUpperCase() === ADMIN_KEY)) {
+      arr.unshift({ ...ADMIN_REC });
+    }
+    return arr;
+  }
+
+  function saveReg(arr) {
+    try { localStorage.setItem(REG_KEY, JSON.stringify(arr)); } catch (e) {}
+  }
+
+  function getSess() {
+    if (typeof activeGpmbKeySession !== "undefined" && activeGpmbKeySession && activeGpmbKeySession.keyCode) {
+      return activeGpmbKeySession;
+    }
+    return parseJ(localStorage.getItem(SESS_KEY) || "null", null);
+  }
+
+  // Ép đóng mọi modal chắc chắn, không bị kẹt style hoặc draggable
+  window.closeModal = function(id) {
+    const target = id ? document.getElementById(id) : null;
+    const list = target ? [target] : Array.from(document.querySelectorAll(".modal-backdrop.open"));
+    list.forEach(el => {
+      if (!el) return;
+      el.classList.remove("open");
+      el.style.display = "none";
+      const card = el.querySelector(".modal-card");
+      if (card) {
+        card.style.position = "";
+        card.style.left = "";
+        card.style.top = "";
+        card.style.right = "";
+        card.style.bottom = "";
+        card.style.transform = "";
+      }
+    });
+  };
+
+  window.openModal = function(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.style.display = "flex";
+    el.classList.add("open");
+    if (id === "gpmbKeyModal") {
+      renderNewDarkKeyPortal();
+    } else if (id === "gpmbAdminKeyModal") {
+      if (typeof openGpmbAdminKeyModal === "function" && !window._inAdmOpen) {
+        window._inAdmOpen = true;
+        try { openGpmbAdminKeyModal(); } finally { window._inAdmOpen = false; }
+      }
+    } else if (id === "settingsModal") {
+      const cfg = document.getElementById("cfgScriptUrl");
+      if (cfg && typeof getScriptUrl === "function") cfg.value = getScriptUrl();
+    } else if (id === "crsModal") {
+      const box = document.getElementById("crsListBox");
+      if (box && typeof VN2000_LIST !== "undefined" && typeof activeCrs !== "undefined") {
+        box.innerHTML = VN2000_LIST.map(c => `
+          <div class="parcel-card" style="cursor:pointer;margin-bottom:6px;border-color:${c.id === activeCrs.id ? "#34d399" : ""}" onclick='selectCrs(${JSON.stringify(c)})'>
+            <div style="font-weight:800;font-size:13px;">${c.name}</div>
+            <div style="font-size:11px;color:#9ae6b4;">${c.desc}</div>
+          </div>
+        `).join("");
+      }
+    }
+  };
+
+  function renderNewDarkKeyPortal() {
+    const modalEl = document.getElementById("gpmbKeyModal");
+    if (!modalEl) return;
+    let card = modalEl.querySelector(".modal-card");
+    if (!card) return;
+    card.classList.add("pd-gis-portal-card");
+
+    const sess = getSess();
+    const defCode = (sess && sess.keyCode) ? sess.keyCode : ADMIN_KEY;
+    const defIdent = (sess && (sess.identifier || sess.displayName)) ? (sess.identifier || sess.displayName) : "Tăng Văn Phương";
+
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+        <div>
+          <h3 class="pd-gis-portal-title">PD GPMB &amp; GIS • CỔNG KÍCH HOẠT KEY</h3>
+          <div class="pd-gis-portal-sub">Mỗi người dùng sử dụng 1 Mã Key riêng • Tách biệt dữ liệu</div>
+        </div>
+        <button type="button" class="pd-force-close-x" onclick="window.__pdForceCloseKeyModal(event)">✕</button>
+      </div>
+
+      <div class="pd-gis-tabs">
+        <button type="button" class="pd-gis-tab-btn active" id="gKeyTabHave" onclick="switchGpmbKeyTab('have')">🔑 Đã có Key (Đăng nhập)</button>
+        <button type="button" class="pd-gis-tab-btn" id="gKeyTabReq" onclick="switchGpmbKeyTab('req')">📥 Xin cấp Key tự động</button>
+      </div>
+
+      <div id="gKeyPaneHave">
+        <label class="pd-gis-lbl" for="gKeyCodeInput">Nhập Mã Key cá nhân của bạn *</label>
+        <input type="text" id="gKeyCodeInput" class="pd-gis-in" style="font-family:ui-monospace,monospace;text-transform:uppercase;font-weight:800;" value="${escAttr(defCode)}" placeholder="VD: PDGPMB-PHUONG-9905-12345" />
+
+        <label class="pd-gis-lbl" for="gKeyIdentInput">Email hoặc Số điện thoại đi kèm (để đối chiếu):</label>
+        <input type="text" id="gKeyIdentInput" class="pd-gis-in" value="${escAttr(defIdent)}" placeholder="VD: 0989899905 hoặc email" />
+
+        <button type="button" class="pd-gis-activate-btn" onclick="activateGpmbKey()">✓ Kích hoạt Key &amp; Vào không gian dữ liệu riêng</button>
+
+        <div class="pd-gis-support-box">
+          <div class="pd-gis-support-title">📞 Chưa có Key? Liên hệ Quản trị viên hoặc nhận tự động:</div>
+          <div>• Phụ trách: <strong>Tăng Văn Phương</strong> — Ban QLDA Phương Đông</div>
+          <div>• Zalo / Điện thoại: <strong style="color:#38bdf8;">0989899905</strong> • Email: <strong>phuongxdbt@gmail.com</strong></div>
+          <div class="pd-gis-support-actions">
+            <button type="button" class="pd-gis-btn-blue" onclick="switchGpmbKeyTab('req')">⚡ Đăng ký nhận Key ngay</button>
+            <a class="pd-gis-btn-emerald" href="https://zalo.me/0989899905" target="_blank" rel="noopener noreferrer">💬 Nhắn Zalo 0989899905</a>
+          </div>
+        </div>
+
+        <div class="pd-gis-saved-title" id="pdSavedKeysHeading">Key đã lưu trên thiết bị này:</div>
+        <div id="pdSavedKeysContainer"></div>
+      </div>
+
+      <div id="gKeyPaneReq" style="display:none;">
+        <label class="pd-gis-lbl" for="gReqName">Họ và tên *</label>
+        <input type="text" id="gReqName" class="pd-gis-in" placeholder="VD: Nguyễn Văn A" />
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div>
+            <label class="pd-gis-lbl" for="gReqPhone">SĐT / Zalo *</label>
+            <input type="text" id="gReqPhone" class="pd-gis-in" placeholder="0912345678" />
+          </div>
+          <div>
+            <label class="pd-gis-lbl" for="gReqEmail">Email *</label>
+            <input type="text" id="gReqEmail" class="pd-gis-in" placeholder="ten@gmail.com" />
+          </div>
+        </div>
+
+        <label class="pd-gis-lbl" for="gReqOrg">Đơn vị / Dự án:</label>
+        <input type="text" id="gReqOrg" class="pd-gis-in" placeholder="KCN Sơn Mỹ 1 / Tuy Phong / Hàm Kiệm I" />
+
+        <button type="button" class="pd-gis-activate-btn" style="background:#0284c7;color:#fff;border-color:#38bdf8;" onclick="requestGpmbAutoKey()">⚡ Tạo &amp; Nhận mã Key riêng ngay (5 số ngẫu nhiên)</button>
+
+        <div id="gIssuedKeyBox" style="display:none;margin-top:10px;" class="pd-gis-support-box">
+          <div style="font-size:12px;color:#34d399;font-weight:900;">🎉 ĐÃ CẤP KEY CÁ NHÂN (1 THIẾT BỊ DUY NHẤT):</div>
+          <div id="gIssuedKeyCode" style="margin:7px 0;padding:8px;background:#071912;border:1px dashed #38bdf8;border-radius:8px;font-family:ui-monospace,monospace;font-size:14px;font-weight:900;color:#fde047;text-align:center;"></div>
+          <button type="button" class="pd-gis-btn-emerald" style="width:100%;justify-content:center;" onclick="useIssuedGpmbKeyNow()">🚀 Vào ngay bằng Key này</button>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;padding-top:9px;border-top:1px solid rgba(148,163,184,0.2);display:flex;justify-content:space-between;align-items:center;font-size:11.5px;">
+        <span id="gKeyStatusText" style="color:#94a3b8;">Chưa kích hoạt Key • Máy: ${getDev()}</span>
+        <button type="button" class="pd-grand-act-btn danger" id="gBtnLogoutKey" style="display:none;" onclick="logoutGpmbKey()">Đăng xuất Key</button>
+      </div>
+    `;
+
+    const sNow = getSess();
+    const admNow = Boolean(sNow && isAdm(sNow.keyCode, sNow.role));
+    const reg = getReg();
+    const box = document.getElementById("pdSavedKeysContainer");
+    const heading = document.getElementById("pdSavedKeysHeading");
+    if (box) {
+      let rows = [];
+      if (admNow) {
+        if (heading) heading.textContent = `Key đã lưu trên thiết bị này (Toàn bộ hệ thống: ${reg.length}):`;
+        rows = reg;
+      } else if (sNow && sNow.keyCode) {
+        if (heading) heading.textContent = "Key của bạn trên thiết bị này:";
+        const own = reg.find(x => String(x.keyCode || "").trim().toUpperCase() === String(sNow.keyCode).trim().toUpperCase());
+        rows = [own || sNow];
+      } else {
+        if (heading) heading.textContent = "Nhập Mã Key để kích hoạt:";
+        rows = [];
+      }
+      box.innerHTML = rows.length ? rows.map(u => {
+        const rAdm = isAdm(u.keyCode, u.role);
+        return `
+          <div class="pd-gis-saved-row">
+            <div>
+              <div style="font-weight:800;font-size:13px;color:#f8fafc;">
+                ${esc(u.displayName || u.keyCode)}
+                <span class="pd-gis-badge ${rAdm ? "admin" : "pro"}">${esc(rAdm ? "ADMIN" : (u.role || "PRO"))}</span>
+              </div>
+              <div style="font-family:ui-monospace,monospace;font-size:12px;color:#38bdf8;margin-top:2px;">${esc(u.keyCode)}</div>
+            </div>
+            <button type="button" class="pd-gis-go-btn" onclick="window.__pdSelectAndEnterKey('${escAttr(u.keyCode)}')">Vào &gt;</button>
+          </div>
+        `;
+      }).join("") : `<div style="font-size:12px;color:#94a3b8;">Chưa kích hoạt Key trên phiên này.</div>`;
+    }
+
+    const stEl = document.getElementById("gKeyStatusText");
+    const outEl = document.getElementById("gBtnLogoutKey");
+    if (sNow && sNow.keyCode) {
+      if (stEl) {
+        stEl.textContent = admNow
+          ? `👑 Admin: ${sNow.keyCode} (Mọi thiết bị • Quản lý toàn bộ Key)`
+          : `🔑 Key của bạn: ${sNow.keyCode} (1 thiết bị • Máy: ${getDev()})`;
+      }
+      if (outEl) outEl.style.display = "inline-flex";
+    }
+  }
+
+  window.__pdForceCloseKeyModal = function(ev) {
+    if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+    window.closeModal("gpmbKeyModal");
+    const m = document.getElementById("gpmbKeyModal");
+    if (m) {
+      m.classList.remove("open");
+      m.style.display = "none";
+    }
+  };
+
+  window.openGpmbKeyModal = function() {
+    const m = document.getElementById("gpmbKeyModal");
+    if (m) {
+      m.style.display = "flex";
+      m.classList.add("open");
+    }
+    renderNewDarkKeyPortal();
+  };
+
+  // Bắt click trực tiếp trên mọi nút ✕ và backdrop để đóng khung mượt 100%
+  document.addEventListener("click", (ev) => {
+    const btn = ev.target && ev.target.closest ? ev.target.closest("button, .pd-force-close-x, .pd-grand-act-btn") : null;
+    if (btn) {
+      const txt = (btn.textContent || "").trim();
+      const oc = btn.getAttribute("onclick") || "";
+      if (txt === "✕" || txt === "×" || oc.includes("closeModal")) {
+        const backdrop = btn.closest(".modal-backdrop");
+        if (backdrop && backdrop.id) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          window.closeModal(backdrop.id);
+          return;
+        }
+      }
+    }
+    if (ev.target && ev.target.classList && ev.target.classList.contains("modal-backdrop") && ev.target.classList.contains("open")) {
+      window.closeModal(ev.target.id);
+    }
+  }, true);
+
+  window.addEventListener("DOMContentLoaded", () => {
+    renderNewDarkKeyPortal();
+    setTimeout(renderNewDarkKeyPortal, 300);
+  });
+})();
+</script>
+
 </body>
 </html>
