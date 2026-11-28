@@ -7759,6 +7759,414 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
 })();
 </script>
 
+
+<style id="unifyStatusTermsAndKiemDemStyle">
+  .pq-chk-btn.active-kd {
+    background: #ede9fe;
+    border-color: #7c3aed;
+    color: #5b21b6;
+  }
+  .chk-pill.on-kd {
+    background: #ede9fe;
+    color: #5b21b6;
+    border-color: #8b5cf6;
+  }
+</style>
+
+<script id="unifyStatusTermsAndAddKiemDemScript">
+(function initUnifyStatusTermsAndKiemDem() {
+  const KD_COLOR_KEY = "PD_GPMB_KIEM_DEM_COLOR_V1";
+  let kiemDemColor = localStorage.getItem(KD_COLOR_KEY) || "#8b5cf6";
+
+  function saveKdColor(c) {
+    kiemDemColor = c;
+    try { localStorage.setItem(KD_COLOR_KEY, c); } catch (e) {}
+  }
+
+  // 1. Bổ sung bộ lọc "Đã kiểm đếm" vào #fStatus nếu chưa có
+  function ensureKiemDemFilterOption() {
+    const sel = document.getElementById("fStatus");
+    if (!sel) return;
+    if (!Array.from(sel.options).some(o => o.value === "da_kd")) {
+      const opt = document.createElement("option");
+      opt.value = "da_kd";
+      opt.textContent = "Đã kiểm đếm";
+      sel.appendChild(opt);
+    }
+  }
+
+  // 2. Mở rộng getFilteredParcels hỗ trợ lọc theo da_kd
+  if (typeof window.getFilteredParcels === "function") {
+    const _origGetFiltered = window.getFilteredParcels;
+    window.getFilteredParcels = function() {
+      const status = document.getElementById("fStatus")?.value || "";
+      const base = _origGetFiltered.apply(this, arguments);
+      if (status === "da_kd") {
+        return (Array.isArray(parcels) ? parcels : []).filter(p => {
+          const duAn = document.getElementById("fDuAn")?.value || "";
+          const q = (document.getElementById("qSearch")?.value || "").trim().toLowerCase();
+          if (duAn && p.DuAn !== duAn) return false;
+          if (!p.DaKiemDem) return false;
+          if (q) {
+            const hay = [p.MaHoSo, p.DuAn, p.PhanKhu, p.SoTo, p.SoThua, p.loaiDat, p.ChuHo, p.VuongMac].join(" ").toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+      return base;
+    };
+  }
+
+  // 3. Đồng nhất nút trạng thái trong thẻ danh sách thửa bên phải (Duyệt PA | Chi trả | Giao MB | Kiểm đếm)
+  function syncCardButtonsToUnifiedTerms() {
+    if (!Array.isArray(parcels)) return;
+    document.querySelectorAll(".parcel-card").forEach(card => {
+      const badge = card.querySelector(".pc-code-badge");
+      if (!badge) return;
+      const ma = badge.textContent.trim();
+      const p = parcels.find(x => x && x.MaHoSo === ma);
+      if (!p) return;
+      const checksWrap = card.querySelector(".pc-checks");
+      if (!checksWrap) return;
+
+      checksWrap.innerHTML = `
+        <button class="chk-pill ${p.DaDuyetPA ? "on-pa" : ""}" onclick="toggleParcelFlag('${escAttr(p.MaHoSo)}','DaDuyetPA')">${p.DaDuyetPA ? "☑" : "☐"} Duyệt PA ${p.NgayDuyetPA ? "(" + p.NgayDuyetPA + ")" : ""}</button>
+        <button class="chk-pill ${p.DaChiTra ? "on-chi" : ""}" onclick="toggleParcelFlag('${escAttr(p.MaHoSo)}','DaChiTra')">${p.DaChiTra ? "☑" : "☐"} Chi trả ${p.NgayChiTra ? "(" + p.NgayChiTra + ")" : ""}</button>
+        <button class="chk-pill ${p.DaGiaoMB ? "on-mb" : ""}" onclick="toggleParcelFlag('${escAttr(p.MaHoSo)}','DaGiaoMB')">${p.DaGiaoMB ? "☑" : "☐"} Giao MB ${p.NgayGiaoMB ? "(" + p.NgayGiaoMB + ")" : ""}</button>
+        <button class="chk-pill ${p.DaKiemDem ? "on-kd" : ""}" onclick="toggleParcelFlag('${escAttr(p.MaHoSo)}','DaKiemDem')">${p.DaKiemDem ? "☑" : "☐"} Kiểm đếm ${p.NgayKiemDem ? "(" + p.NgayKiemDem + ")" : ""}</button>
+      `;
+    });
+  }
+
+  // 4. Đồng nhất nút trạng thái trong bảng điều khiển nhanh khi tick thửa (#pdParcelQuickPanel)
+  function syncQuickPanelButtonsToUnifiedTerms() {
+    const box = document.getElementById("pdPqChecksBox");
+    const titleEl = document.getElementById("pdPqTitle");
+    if (!box || !titleEl || !Array.isArray(parcels)) return;
+    const parts = titleEl.textContent.split("•");
+    const ma = parts.length > 1 ? parts[parts.length - 1].trim() : "";
+    const p = parcels.find(x => x && x.MaHoSo === ma);
+    if (!p) return;
+
+    box.innerHTML = `
+      <button type="button" class="pq-chk-btn ${p.DaDuyetPA ? "active-pa" : ""}" onclick="window.__pdPqToggleField('DaDuyetPA')">
+        <span>${p.DaDuyetPA ? "☑" : "☐"} Duyệt PA</span>
+        <span>${p.DaDuyetPA ? "✓" : ""}</span>
+      </button>
+      <button type="button" class="pq-chk-btn ${p.DaChiTra ? "active-chi" : ""}" onclick="window.__pdPqToggleField('DaChiTra')">
+        <span>${p.DaChiTra ? "☑" : "☐"} Chi trả</span>
+        <span>${p.DaChiTra ? "✓" : ""}</span>
+      </button>
+      <button type="button" class="pq-chk-btn ${p.DaGiaoMB ? "active-mb" : ""}" onclick="window.__pdPqToggleField('DaGiaoMB')">
+        <span>${p.DaGiaoMB ? "☑" : "☐"} Giao MB</span>
+        <span>${p.DaGiaoMB ? "✓" : ""}</span>
+      </button>
+      <button type="button" class="pq-chk-btn ${p.DaKiemDem ? "active-kd" : ""}" onclick="window.__pdPqToggleField('DaKiemDem')">
+        <span>${p.DaKiemDem ? "☑" : "☐"} Kiểm đếm</span>
+        <span>${p.DaKiemDem ? "✓" : ""}</span>
+      </button>
+    `;
+  }
+
+  // 5. Đồng nhất nhãn & thêm dòng Kiểm đếm (có mắt bật/tắt & màu) trong mục 4 bên trái
+  function syncSection4UnifiedTermsAndKiemDem() {
+    const sec = document.getElementById("gpmbStatusColorSection");
+    if (!sec) return;
+    if (sec.dataset.unified4Rows === "1") return;
+
+    const cNot = document.getElementById("stColorNotDone")?.value || "#ef4444";
+    const cDoing = document.getElementById("stColorDoing")?.value || "#f59e0b";
+    const cDone = document.getElementById("stColorDone")?.value || "#10b981";
+
+    sec.dataset.unified4Rows = "1";
+    sec.innerHTML = `
+      <div class="dock-sec-title"><span>4. MÀU TỪNG TRẠNG THÁI GPMB</span></div>
+      <div class="st-status-row-3col">
+        <span class="dock-lbl">Duyệt PA:</span>
+        <button type="button" id="eyeBtn_case1_pa" class="st-mini-eye-btn" title="Bật/tắt lớp Duyệt PA" onclick="window.__pdToggleInlineStatusEye('case1_pa')">👁️</button>
+        <input type="color" id="stColorNotDone" class="dock-in" style="width:44px;" value="${cNot}" oninput="applyGpmbAddonColors()" />
+      </div>
+      <div class="st-status-row-3col">
+        <span class="dock-lbl">Chi trả:</span>
+        <button type="button" id="eyeBtn_case2_chi" class="st-mini-eye-btn" title="Bật/tắt lớp Chi trả" onclick="window.__pdToggleInlineStatusEye('case2_chi')">👁️</button>
+        <input type="color" id="stColorDoing" class="dock-in" style="width:44px;" value="${cDoing}" oninput="applyGpmbAddonColors()" />
+      </div>
+      <div class="st-status-row-3col">
+        <span class="dock-lbl">Giao MB:</span>
+        <button type="button" id="eyeBtn_case3_mb" class="st-mini-eye-btn" title="Bật/tắt lớp Giao MB" onclick="window.__pdToggleInlineStatusEye('case3_mb')">👁️</button>
+        <input type="color" id="stColorDone" class="dock-in" style="width:44px;" value="${cDone}" oninput="applyGpmbAddonColors()" />
+      </div>
+      <div class="st-status-row-3col">
+        <span class="dock-lbl">Kiểm đếm:</span>
+        <button type="button" id="eyeBtn_case4_kd" class="st-mini-eye-btn" title="Bật/tắt lớp Kiểm đếm" onclick="window.__pdToggleInlineKiemDemEye()">👁️</button>
+        <input type="color" id="stColorKiemDem" class="dock-in" style="width:44px;" value="${kiemDemColor}" oninput="window.__pdChangeKiemDemColor(this.value)" />
+      </div>
+    `;
+  }
+
+  let kiemDemEyeOn = true;
+  window.__pdToggleInlineKiemDemEye = function() {
+    kiemDemEyeOn = !kiemDemEyeOn;
+    const btn = document.getElementById("eyeBtn_case4_kd");
+    if (btn) {
+      btn.classList.toggle("off", !kiemDemEyeOn);
+      btn.textContent = kiemDemEyeOn ? "👁️" : "✕";
+    }
+    if (typeof scheduleMapRender === "function") scheduleMapRender();
+  };
+
+  window.__pdChangeKiemDemColor = function(hex) {
+    saveKdColor(hex);
+    if (typeof scheduleMapRender === "function") scheduleMapRender();
+  };
+
+  // Đảm bảo toggleParcelFlag hỗ trợ DaKiemDem & NgayKiemDem
+  if (typeof window.toggleParcelFlag === "function") {
+    const _origToggleFlag = window.toggleParcelFlag;
+    window.toggleParcelFlag = function(maHoSo, field, reopenPopup) {
+      if (field === "DaKiemDem") {
+        const idx = parcels.findIndex(x => x.MaHoSo === maHoSo);
+        if (idx === -1) return;
+        const today = new Date().toISOString().slice(0, 10);
+        const nextVal = !parcels[idx].DaKiemDem;
+        parcels[idx].DaKiemDem = nextVal;
+        parcels[idx].NgayKiemDem = nextVal ? today : "";
+        if (typeof persistLocal === "function") persistLocal();
+        if (typeof renderAll === "function") renderAll();
+        if (typeof enqueueAndSync === "function") enqueueAndSync(parcels[idx], "upsert");
+        return;
+      }
+      return _origToggleFlag.apply(this, arguments);
+    };
+  }
+
+  if (typeof window.renderAll === "function") {
+    const _origRenderAll = window.renderAll;
+    window.renderAll = function() {
+      ensureKiemDemFilterOption();
+      const res = _origRenderAll.apply(this, arguments);
+      syncCardButtonsToUnifiedTerms();
+      syncQuickPanelButtonsToUnifiedTerms();
+      return res;
+    };
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    ensureKiemDemFilterOption();
+    setTimeout(() => {
+      syncSection4UnifiedTermsAndKiemDem();
+      syncCardButtonsToUnifiedTerms();
+      syncQuickPanelButtonsToUnifiedTerms();
+    }, 320);
+    setTimeout(() => {
+      syncSection4UnifiedTermsAndKiemDem();
+      syncCardButtonsToUnifiedTerms();
+      syncQuickPanelButtonsToUnifiedTerms();
+    }, 850);
+  });
+})();
+</script>
+
+
+<script id="strictAdminMultiDeviceAndGuestSingleDeviceKeyPolicy">
+(function initStrictKeyDeviceAndVisibilityPolicy() {
+  const ADMIN_KEY_CODE = "PDGPMB-ADMIN-PHUONG-9905-847291";
+  const DEV_BIND_MAP_KEY = "GPMB_PDGIS_KEY_DEV_MAP_V1";
+  const REG_KEY = "GPMB_PDGIS_KEY_REGISTRY_V1";
+  const SESS_KEY = "GPMB_PDGIS_KEY_SESSION_V1";
+
+  const ADMIN_PROFILE = {
+    keyCode: ADMIN_KEY_CODE,
+    accId: "acc_gpmb_admin_9905_847291",
+    displayName: "Tăng Văn Phương (Admin)",
+    identifier: "0989899905",
+    email: "phuongxdbt@gmail.com",
+    org: "Ban QLDA Phương Đông",
+    role: "ADMIN",
+    status: "ACTIVE"
+  };
+
+  function safeParse(raw, fallback) {
+    try { return JSON.parse(raw); } catch (e) { return fallback; }
+  }
+
+  function isAdminRoleOrKey(code, role) {
+    const k = String(code || "").trim().toUpperCase();
+    const r = String(role || "").trim().toUpperCase();
+    return r === "ADMIN" || k === ADMIN_KEY_CODE || k === "PDGIS-ADMIN-PHUONG-9905";
+  }
+
+  // Hỗ trợ kiểm tra định dạng Key mới PDGPMB-ADMIN-PHUONG-9905-847291 và các Key cấp ra
+  window.parseGpmbKeyFormat = function(code) {
+    const k = String(code || "").trim().toUpperCase();
+    if (!k) return { ok: false, role: null };
+    if (k === ADMIN_KEY_CODE || k === "PDGIS-ADMIN-PHUONG-9905") {
+      return { ok: true, role: "ADMIN" };
+    }
+    const m1 = k.match(/^PD(?:GIS|GPMB)-(PRO|VIEW|ADMIN)-([A-Z0-9]{4})-([A-F0-9]{4})(?:-\d{6})?$/);
+    if (m1) return { ok: true, role: m1[1] };
+    // Chấp nhận mã key cá nhân/khách định dạng chữ số & dấu gạch ngang hợp lệ (>= 8 ký tự)
+    if (/^[A-Z0-9][A-Z0-9-]{6,39}$/.test(k)) {
+      return { ok: true, role: "PRO" };
+    }
+    return { ok: false, role: null };
+  };
+
+  // Kiểm soát quyền truy cập Quản lý Key & hiển thị giao diện theo vai trò
+  function enforceRoleUiAndLockAdminModal() {
+    const sess = (typeof activeGpmbKeySession !== "undefined" && activeGpmbKeySession)
+      ? activeGpmbKeySession
+      : safeParse(localStorage.getItem(SESS_KEY) || "null", null);
+
+    const isAdmin = Boolean(sess && isAdminRoleOrKey(sess.keyCode, sess.role));
+    const admBtn = document.getElementById("gpmbAdminKeyBtn");
+    if (admBtn) {
+      admBtn.style.display = isAdmin ? "inline-flex" : "none";
+    }
+
+    const admModal = document.getElementById("gpmbAdminKeyModal");
+    if (admModal && !isAdmin && admModal.classList.contains("open")) {
+      admModal.classList.remove("open");
+    }
+
+    // Khi mở modal Key cá nhân, tài khoản khách chỉ thấy thông tin của chính mình (nếu có)
+    const statusEl = document.getElementById("gKeyStatusText");
+    if (statusEl) {
+      if (isAdmin) {
+        statusEl.textContent = `👑 Admin: ${sess.keyCode} (Đăng nhập mọi thiết bị • Xem toàn bộ Key)`;
+      } else if (sess && sess.keyCode) {
+        statusEl.textContent = `🔑 Key của bạn: ${sess.keyCode} (Chỉ 1 thiết bị • Máy: ${typeof getGpmbDeviceId === "function" ? getGpmbDeviceId() : ""})`;
+      } else {
+        statusEl.textContent = `Chưa kích hoạt Key • Máy: ${typeof getGpmbDeviceId === "function" ? getGpmbDeviceId() : ""}`;
+      }
+    }
+  }
+
+  // Chặn tài khoản không phải Admin mở Quản lý Key
+  const _origOpenAdminModal = window.openGpmbAdminKeyModal;
+  window.openGpmbAdminKeyModal = function() {
+    const sess = (typeof activeGpmbKeySession !== "undefined" && activeGpmbKeySession)
+      ? activeGpmbKeySession
+      : safeParse(localStorage.getItem(SESS_KEY) || "null", null);
+    if (!sess || !isAdminRoleOrKey(sess.keyCode, sess.role)) {
+      if (typeof showToast === "function") {
+        showToast("⛔ Chỉ tài khoản Admin mới được truy cập Quản lý Key.");
+      }
+      const m = document.getElementById("gpmbAdminKeyModal");
+      if (m) m.classList.remove("open");
+      return;
+    }
+    if (typeof _origOpenAdminModal === "function") {
+      _origOpenAdminModal.apply(this, arguments);
+    }
+    if (typeof renderGpmbAdminKeyList === "function") {
+      renderGpmbAdminKeyList();
+    }
+  };
+
+  // Chỉ Admin mới được render danh sách tất cả Key; khách không bao giờ thấy danh sách của người khác
+  const _origRenderAdminList = window.renderGpmbAdminKeyList;
+  window.renderGpmbAdminKeyList = function() {
+    const sess = (typeof activeGpmbKeySession !== "undefined" && activeGpmbKeySession)
+      ? activeGpmbKeySession
+      : safeParse(localStorage.getItem(SESS_KEY) || "null", null);
+    const box = document.getElementById("gAdmKeyList");
+    if (!sess || !isAdminRoleOrKey(sess.keyCode, sess.role)) {
+      if (box) box.innerHTML = "";
+      return;
+    }
+    if (typeof _origRenderAdminList === "function") {
+      _origRenderAdminList.apply(this, arguments);
+    }
+  };
+
+  // Kiểm soát đăng nhập: Admin không giới hạn thiết bị; Key khách khóa chặt 1 thiết bị duy nhất
+  window.activateGpmbKey = function() {
+    const code = (document.getElementById("gKeyCodeInput")?.value || "").trim().toUpperCase();
+    const ident = (document.getElementById("gKeyIdentInput")?.value || "").trim();
+    const check = window.parseGpmbKeyFormat(code);
+    if (!check.ok) {
+      if (typeof showToast === "function") {
+        showToast("Mã Key không hợp lệ! Vui lòng kiểm tra lại mã Key.");
+      }
+      return;
+    }
+
+    const reg = typeof loadGpmbKeyRegistry === "function" ? loadGpmbKeyRegistry() : [];
+    let rec = reg.find(x => String(x.keyCode || "").trim().toUpperCase() === code);
+    if (rec && rec.status === "LOCKED") {
+      if (typeof showToast === "function") showToast("⛔ Mã Key này đang bị tạm khóa.");
+      return;
+    }
+
+    const isAdmin = isAdminRoleOrKey(code, (rec && rec.role) || check.role);
+    const role = isAdmin ? "ADMIN" : ((rec && rec.role && rec.role !== "ADMIN") ? rec.role : "PRO");
+
+    if (!isAdmin) {
+      const devId = typeof getGpmbDeviceId === "function" ? getGpmbDeviceId() : "DEV-DEFAULT";
+      const devMap = safeParse(localStorage.getItem(DEV_BIND_MAP_KEY) || "{}", {});
+      if (devMap[code] && devMap[code] !== devId) {
+        if (typeof showToast === "function") {
+          showToast(`⛔ Key khách ${code} chỉ được đăng nhập trên 1 thiết bị duy nhất!`);
+        }
+        return;
+      }
+      devMap[code] = devId;
+      try { localStorage.setItem(DEV_BIND_MAP_KEY, JSON.stringify(devMap)); } catch (e) {}
+    }
+
+    if (isAdmin) {
+      rec = Object.assign({}, ADMIN_PROFILE, rec || {}, {
+        keyCode: code,
+        role: "ADMIN",
+        status: "ACTIVE"
+      });
+    } else if (!rec) {
+      const accId = "acc_" + (ident || code).toLowerCase().replace(/[^a-z0-9._-]/g, "_");
+      rec = {
+        keyCode: code,
+        accId,
+        displayName: ident || "Khách GPMB",
+        identifier: ident || "",
+        email: ident.includes("@") ? ident : "",
+        org: "Khách",
+        role,
+        status: "ACTIVE"
+      };
+      reg.unshift(rec);
+      if (typeof saveGpmbKeyRegistry === "function") saveGpmbKeyRegistry(reg);
+    } else {
+      rec.role = role;
+    }
+
+    if (typeof activeGpmbKeySession !== "undefined") {
+      activeGpmbKeySession = rec;
+    }
+    try { localStorage.setItem(SESS_KEY, JSON.stringify(rec)); } catch (e) {}
+    if (typeof loadActiveGpmbKeyData === "function") loadActiveGpmbKeyData(rec.accId);
+    if (typeof updateGpmbKeyHeaderUI === "function") updateGpmbKeyHeaderUI();
+    enforceRoleUiAndLockAdminModal();
+    if (typeof loadStyleDockToUI === "function") loadStyleDockToUI();
+    if (typeof refreshProjectFilterOptions === "function") refreshProjectFilterOptions();
+    if (typeof renderAll === "function") renderAll();
+    if (typeof closeModal === "function") closeModal("gpmbKeyModal");
+
+    if (typeof showToast === "function") {
+      showToast(isAdmin
+        ? `👑 Đã kích hoạt Key Admin: ${rec.displayName} (mọi thiết bị)`
+        : `🔑 Đã kích hoạt Key khách trên thiết bị này`);
+    }
+  };
+
+  window.addEventListener("DOMContentLoaded", () => {
+    enforceRoleUiAndLockAdminModal();
+    setTimeout(enforceRoleUiAndLockAdminModal, 250);
+    setTimeout(enforceRoleUiAndLockAdminModal, 700);
+  });
+})();
+</script>
+
 </body>
 </html>
 ```[cite: 21]
