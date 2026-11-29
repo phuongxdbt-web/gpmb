@@ -17119,23 +17119,137 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
 
   /* ---------- Tô màu thửa đang mở (thửa chưa có đa giác sẵn) ---------- */
   var selFillLayer = null, selFillMa = null;
-  function paintOpenedParcelFill(p) {
+  function fillReport(p, status, extra) {
+    var rep = Object.assign({ ma: p && p.MaHoSo, status: status }, extra || {});
+    window.__pdLastFill = rep;
+    console.info("[tô thửa]", rep);
+    if (status !== "ok") {
+      try { if (typeof showToast === "function") showToast("Không tô được thửa " + rep.ma + ": " + status); } catch (e) {}
+    }
+    return rep;
+  }
+  /* ---------- Dò đường biên khép kín của thửa từ các nét đang vẽ trên bản đồ ---------- */
+  function traceParcelRing(p, latlng) {
+    var m = getMap();
+    if (!m || !window.L) return { reason: "bản đồ chưa sẵn sàng" };
+    var c = null;
+    if (latlng) c = Array.isArray(latlng) ? [Number(latlng[0]), Number(latlng[1])] : [Number(latlng.lat), Number(latlng.lng)];
+    else if (Array.isArray(p._centerLatLng)) c = [Number(p._centerLatLng[0]), Number(p._centerLatLng[1])];
+    else if (Array.isArray(p._labelLatLng)) c = [Number(p._labelLatLng[0]), Number(p._labelLatLng[1])];
+    if (!c || isNaN(c[0]) || isNaN(c[1])) return { reason: "không xác định được tâm thửa" };
+
+    var lat0 = c[0], lon0 = c[1];
+    var kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
+    var area0 = Number(p.DienTich_m2 || 0);
+    var R = area0 > 0 ? Math.max(150, 2.5 * Math.sqrt(area0)) : 150;
+
+    var segs = [];
+    var skip = [window.__pdStablePaintLayer, window.__pdOuterParcelPaintLayer, selFillLayer];
+
+    function nearOrigin(x1, y1, x2, y2) {
+      var dx = x2 - x1, dy = y2 - y1, len2 = dx * dx + dy * dy;
+      var t = len2 > 0 ? Math.max(0, Math.min(1, -(x1 * dx + y1 * dy) / len2)) : 0;
+      var px = x1 + t * dx, py = y1 + t * dy;
+      return px * px + py * py <= R * R;
+    }
+    function addSeg(a, b) {
+      var x1 = (a.lng - lon0) * kx, y1 = (a.lat - lat0) * ky;
+      var x2 = (b.lng - lon0) * kx, y2 = (b.lat - lat0) * ky;
+      if (nearOrigin(x1, y1, x2, y2)) segs.push([x1, y1, x2, y2]);
+    }
+    function walk(arr, closed) {
+      if (!Array.isArray(arr) || arr.length === 0) return;
+      if (arr[0] && typeof arr[0].lat === "number") {
+        for (var i = 0; i < arr.length - 1; i++) addSeg(arr[i], arr[i + 1]);
+        if (closed && arr.length > 2) addSeg(arr[arr.length - 1], arr[0]);
+        return;
+      }
+      for (var j = 0; j < arr.length; j++) walk(arr[j], closed);
+    }
+    function visit(layer) {
+      if (!layer || skip.indexOf(layer) !== -1) return;
+      if (typeof layer.getLatLngs === "function") {
+        var closed = typeof L.Polygon === "function" && layer instanceof L.Polygon;
+        walk(layer.getLatLngs(), closed);
+      } else if (typeof layer.eachLayer === "function") {
+        layer.eachLayer(visit);
+      }
+    }
+    m.eachLayer(visit);
+    if (segs.length < 3) return { reason: "không đủ đường biên quanh thửa (đường biên chưa khép kín)" };
+
+    // Các tia từ tâm: đều đặn + đi qua từng đỉnh (để bắt góc chính xác)
+    var TWO_PI = 2 * Math.PI, angles = [];
+    for (var k = 0; k < 240; k++) angles.push(k * TWO_PI / 240);
+    segs.forEach(function (sg) {
+      [[sg[0], sg[1]], [sg[2], sg[3]]].forEach(function (v) {
+        if (Math.hypot(v[0], v[1]) > R) return;
+        var a = Math.atan2(v[1], v[0]);
+        angles.push(a, a + 1e-4, a - 1e-4);
+      });
+    });
+    angles = angles.map(function (a) { return ((a % TWO_PI) + TWO_PI) % TWO_PI; });
+    angles.sort(function (a, b) { return a - b; });
+
+    var pts = [], misses = 0;
+    for (var q = 0; q < angles.length; q++) {
+      var th = angles[q], dx = Math.cos(th), dy = Math.sin(th);
+      var best = Infinity;
+      for (var r = 0; r < segs.length; r++) {
+        var sg = segs[r];
+        var ex = sg[2] - sg[0], ey = sg[3] - sg[1];
+        var den = dx * ey - dy * ex;
+        if (Math.abs(den) < 1e-12) continue;
+        var t = (sg[0] * ey - sg[1] * ex) / den;
+        var s = (sg[0] * dy - sg[1] * dx) / den;
+        if (t > 1e-6 && s >= -1e-9 && s <= 1 + 1e-9 && t < best) best = t;
+      }
+      if (best === Infinity) { misses++; best = R; }
+      pts.push([dx * best, dy * best]);
+    }
+    if (misses / angles.length > 0.02) {
+      return { reason: "đường biên chưa khép kín (còn chỗ hở quanh thửa)" };
+    }
+
+    var a2 = 0;
+    for (var i = 0; i < pts.length; i++) {
+      var j2 = (i + 1) % pts.length;
+      a2 += pts[i][0] * pts[j2][1] - pts[j2][0] * pts[i][1];
+    }
+    var area = Math.abs(a2) / 2;
+    if (area0 > 0) {
+      var ratio = area / area0;
+      if (ratio < 0.5 || ratio > 1.6) {
+        return { reason: "vùng dò được (" + Math.round(area).toLocaleString("vi-VN") + " m²) không khớp diện tích thửa (" + Math.round(area0).toLocaleString("vi-VN") + " m²)" };
+      }
+    }
+    var ring = pts.map(function (xy) { return [lat0 + xy[1] / ky, lon0 + xy[0] / kx]; });
+    return { ring: ring, area: area };
+  }
+
+  var lastFillLatLng = null;
+  function paintOpenedParcelFill(p, latlng) {
     try {
       var m = getMap();
-      if (!p || !m || !window.L) return;
+      if (!p) return fillReport(p, "không có dữ liệu thửa");
+      if (!m || !window.L) return fillReport(p, "bản đồ chưa sẵn sàng");
+      if (latlng) lastFillLatLng = latlng;
       if (!selFillLayer) selFillLayer = L.layerGroup().addTo(m);
       selFillLayer.clearLayers();
       selFillMa = null;
-      if (Array.isArray(p.polygon) && p.polygon.length >= 3) return;   // thửa đã có đa giác: lớp có sẵn sẽ tô
-      if (typeof window.__pdMakeParcelPaintPolygon !== "function") return;
-      var coords = window.__pdMakeParcelPaintPolygon(p);
-      if (!Array.isArray(coords) || coords.length < 3) return;
+      if (Array.isArray(p.polygon) && p.polygon.length >= 3) return fillReport(p, "ok", { note: "thửa đã có đa giác sẵn" });
+      var res = traceParcelRing(p, latlng || lastFillLatLng);
+      if (!res.ring) return fillReport(p, res.reason);
       var col = typeof window.getStatusColor === "function" ? window.getStatusColor(p) : "#ef4444";
       var op = (typeof gisStyle !== "undefined" && gisStyle && typeof gisStyle.parcelFillOpacityPct === "number")
         ? gisStyle.parcelFillOpacityPct / 100 : 0.5;
-      L.polygon(coords, { interactive: false, color: col, weight: 2.5, fillColor: col, fillOpacity: op }).addTo(selFillLayer);
+      L.polygon(res.ring, { interactive: false, color: "#ffffff", weight: 2, fillColor: col, fillOpacity: op }).addTo(selFillLayer);
       selFillMa = p.MaHoSo;
-    } catch (e) { console.error("paintOpenedParcelFill:", e); }
+      return fillReport(p, "ok", { đỉnh: res.ring.length, diệnTích: Math.round(res.area), màu: col, độĐậm: op });
+    } catch (e) {
+      console.error("paintOpenedParcelFill:", e);
+      return fillReport(p, "lỗi: " + (e && e.message ? e.message : e));
+    }
   }
 
   /* ---------- Mở popup: luôn dùng mẫu duy nhất ---------- */
@@ -17147,7 +17261,7 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
         .setLatLng(latlng)
         .setContent(buildPopupHtml(p))
         .openOn(m);
-      paintOpenedParcelFill(p);
+      paintOpenedParcelFill(p, latlng);
       setTimeout(ensurePopupVisible, 80);
       locateInList(p.MaHoSo);
     } catch (e) { console.error("openParcelMapPopup:", e); }
@@ -17163,7 +17277,7 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
         var p = findParcel(maHoSo);
         var m = getMap();
         if (p && m && m._popup) m._popup.setContent(buildPopupHtml(p));
-        if (p) { paintOpenedParcelFill(p); locateInList(p.MaHoSo); }
+        if (p) { paintOpenedParcelFill(p, null); locateInList(p.MaHoSo); }
         ensurePopupVisible();
       }, 60);
       return ret;
