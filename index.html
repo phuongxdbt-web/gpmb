@@ -16882,14 +16882,14 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
   /* Tốc độ kéo popup so với chuột: 1 = bằng chuột, 0.175 = chậm hơn chuột khoảng 6 lần. Giảm để chậm hơn. */
   var DRAG_SPEED = 0.175;
 
-  var FIELDS = ["DaDuyetPA", "DaChiTra", "DaGiaoMB", "DaKiemDem"];
+  var FIELDS = ["DaKiemDem", "DaDuyetPA", "DaChiTra", "DaGiaoMB"];
   var LABELS = {
-    DaDuyetPA: "Đã phê duyệt phương án",
-    DaChiTra: "Đã chi trả tiền đền bù",
-    DaGiaoMB: "Đã bàn giao mặt bằng",
-    DaKiemDem: "Đã kiểm đếm"
+    DaKiemDem: "Kiểm đếm",
+    DaDuyetPA: "Duyệt phương án",
+    DaChiTra: "Chi trả",
+    DaGiaoMB: "Giao mặt bằng"
   };
-  var CARD_LABELS = { DaDuyetPA: "Duyệt PA", DaChiTra: "Chi trả", DaGiaoMB: "Giao MB", DaKiemDem: "Kiểm đếm" };
+  var CARD_LABELS = LABELS;
   var DATE_FIELD = { DaDuyetPA: "NgayDuyetPA", DaChiTra: "NgayChiTra", DaGiaoMB: "NgayGiaoMB", DaKiemDem: "NgayKiemDem" };
   var CARD_CLASS = { DaDuyetPA: "pa", DaChiTra: "chi", DaGiaoMB: "mb", DaKiemDem: "kd" };
   var QUICK_ACTIVE = { DaDuyetPA: "active-pa", DaChiTra: "active-chi", DaGiaoMB: "active-mb", DaKiemDem: "active-kd" };
@@ -17237,7 +17237,6 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
       if (!selFillLayer) selFillLayer = L.layerGroup().addTo(m);
       selFillLayer.clearLayers();
       selFillMa = null;
-      if (Array.isArray(p.polygon) && p.polygon.length >= 3) return fillReport(p, "ok", { note: "thửa đã có đa giác sẵn" });
       var res = traceParcelRing(p, latlng || lastFillLatLng);
       if (!res.ring) return fillReport(p, res.reason);
       var col = typeof window.getStatusColor === "function" ? window.getStatusColor(p) : "#ef4444";
@@ -17288,6 +17287,31 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
   wrapTickPopupBuilder("__pdOpenImg3PopupAtCenter");
   wrapTickPopupBuilder("__pdOpenEditableParcelStatusCard");
 
+  /* ---------- Đưa thửa về giữa màn hình khi tick trên thẻ (giữ nguyên mức zoom) ---------- */
+  function panToParcelCenter(maHoSo) {
+    try {
+      var m = getMap();
+      if (!m || !window.L) return;
+      var ma = String(maHoSo == null ? "" : maHoSo).trim();
+      var c = null;
+      var qb = (typeof runtimeBoundsMap !== "undefined" && runtimeBoundsMap && typeof runtimeBoundsMap.get === "function")
+        ? runtimeBoundsMap.get(ma) : null;
+      if (qb && isFinite(qb.minLat) && isFinite(qb.maxLat) && isFinite(qb.minLon) && isFinite(qb.maxLon)) {
+        c = [(qb.minLat + qb.maxLat) / 2, (qb.minLon + qb.maxLon) / 2];
+      } else {
+        var p = findParcel(ma);
+        var poly = p && Array.isArray(p.polygon) && p.polygon.length >= 3 ? p.polygon : null;
+        if (!poly && typeof runtimePolygonMap !== "undefined" && runtimePolygonMap && typeof runtimePolygonMap.get === "function") {
+          var rp = runtimePolygonMap.get(ma);
+          if (Array.isArray(rp) && rp.length >= 3) poly = rp;
+        }
+        if (poly) c = L.latLngBounds(poly).getCenter();
+      }
+      if (!c) return;
+      m.panTo(c, { animate: true });
+    } catch (e) { console.error("panToParcelCenter:", e); }
+  }
+
   /* ---------- Click: nút trong popup và thẻ danh sách ---------- */
   var justDragged = false;
   var justDraggedTimer = null;
@@ -17299,6 +17323,7 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
     var flagBtn = t.closest(".leaflet-popup button[data-flag], .parcel-card button[data-flag]");
     if (flagBtn) {
       ev.preventDefault();
+      if (flagBtn.closest(".parcel-card")) panToParcelCenter(flagBtn.getAttribute("data-ma"));
       window.toggleParcelFlag(flagBtn.getAttribute("data-ma"), flagBtn.getAttribute("data-flag"));
       return;
     }
@@ -17309,7 +17334,7 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
     }
   }, true);
 
-  /* ---------- Kéo popup bằng translate ---------- */
+  /* ---------- Kéo popup bằng translate (mượt: đo một lần, cập nhật theo khung hình) ---------- */
   var drag = null;
 
   function pointXY(ev) {
@@ -17325,36 +17350,62 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
     if (!el) return;
     var pt = pointXY(ev);
     if (isNaN(pt.x) || isNaN(pt.y)) return;
-    drag = {
-      el: el, sx: pt.x, sy: pt.y,
-      ox: Number(el.dataset.pdOx || 0), oy: Number(el.dataset.pdOy || 0),
-      moved: false, lockedMap: false
-    };
     var m = getMap();
+    var cont = (m && typeof m.getContainer === "function") ? m.getContainer().getBoundingClientRect() : null;
+    var r0 = el.getBoundingClientRect();
+    drag = {
+      el: el, sx: pt.x, sy: pt.y, lx: pt.x, ly: pt.y,
+      ox: Number(el.dataset.pdOx || 0), oy: Number(el.dataset.pdOy || 0),
+      cont: cont, r0: { left: r0.left, top: r0.top, width: r0.width, height: r0.height },
+      moved: false, lockedMap: false, raf: 0, nx: 0, ny: 0
+    };
+    drag.nx = drag.ox; drag.ny = drag.oy;
     if (m && m.dragging && m.dragging.enabled()) { m.dragging.disable(); drag.lockedMap = true; }
+    el.style.willChange = "translate";
+  }
+  function frameDrag() {
+    if (!drag) return;
+    drag.raf = 0;
+    var dx = drag.lx - drag.sx, dy = drag.ly - drag.sy;
+    var nx = Math.round(drag.ox + dx * DRAG_SPEED), ny = Math.round(drag.oy + dy * DRAG_SPEED);
+    if (drag.cont) {
+      var c = drag.cont, r = drag.r0;
+      var left = r.left + (nx - drag.ox), right = left + r.width;
+      var top = r.top + (ny - drag.oy), bottom = top + r.height;
+      if (left < c.left + SAFE.left) nx += (c.left + SAFE.left) - left;
+      else if (right > c.right - SAFE.right) nx += (c.right - SAFE.right) - right;
+      if (top < c.top + SAFE.top) ny += (c.top + SAFE.top) - top;
+      else if (bottom > c.bottom - SAFE.bottom) ny += (c.bottom - SAFE.bottom) - bottom;
+      nx = Math.round(nx); ny = Math.round(ny);
+    }
+    drag.nx = nx; drag.ny = ny;
+    drag.el.style.translate = nx + "px " + ny + "px";
   }
   function moveDrag(ev) {
     if (!drag) return;
     if (ev.type === "mousemove" && ev.buttons === 0) { endDrag(); return; }
     var pt = pointXY(ev);
-    var dx = pt.x - drag.sx, dy = pt.y - drag.sy;
     if (!drag.moved) {
-      if (Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
+      if (Math.abs(pt.x - drag.sx) < 3 && Math.abs(pt.y - drag.sy) < 3) return;
       drag.moved = true;
     }
     if (ev.cancelable) ev.preventDefault();
-    var nx = Math.round(drag.ox + dx * DRAG_SPEED), ny = Math.round(drag.oy + dy * DRAG_SPEED);
-    drag.el.style.translate = nx + "px " + ny + "px";
-    var fix = popupCorrection(drag.el);
-    nx += fix.x; ny += fix.y;
-    drag.el.dataset.pdOx = String(nx);
-    drag.el.dataset.pdOy = String(ny);
-    drag.el.style.translate = nx + "px " + ny + "px";
+    drag.lx = pt.x; drag.ly = pt.y;
+    if (!drag.raf) drag.raf = requestAnimationFrame(frameDrag);
   }
   function endDrag() {
     if (!drag) return;
+    if (drag.moved) {
+      if (drag.raf) { cancelAnimationFrame(drag.raf); drag.raf = 0; }
+      frameDrag();
+    }
     var d = drag;
     drag = null;
+    if (d.moved) {
+      d.el.dataset.pdOx = String(d.nx);
+      d.el.dataset.pdOy = String(d.ny);
+    }
+    d.el.style.willChange = "";
     var m = getMap();
     if (d.lockedMap && m && m.dragging && !m.dragging.enabled()) m.dragging.enable();
     if (d.moved) {
@@ -17399,6 +17450,130 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
   applyPopupCloseSetting();
   window.addEventListener("load", applyPopupCloseSetting);
   setTimeout(applyPopupCloseSetting, 800);
+
+  /* ---------- Thống nhất tên gọi: thanh KPI, bảng nhanh, bảng cài đặt, bộ lọc ---------- */
+  var TEXT_MAP = [
+    ["Đã giao mặt bằng sạch", "Giao mặt bằng sạch"],
+    ["Duyệt PA / Chi trả", "Duyệt phương án / Chi trả"],
+    ["Đã duyệt PA / Đã chi trả", "Duyệt phương án / Chi trả"],
+    ["Duyệt PA:", "Duyệt phương án:"],
+    ["Giao MB:", "Giao mặt bằng:"],
+    ["Đã duyệt PA nhưng chưa giao MB", "Duyệt phương án, chưa giao mặt bằng"]
+  ];
+  function normalizeTexts() {
+    document.querySelectorAll(".kpi-lbl, .kpi-sub, .dock-lbl, #fStatus option").forEach(function (el) {
+      var t = el.textContent.trim();
+      for (var i = 0; i < TEXT_MAP.length; i++) {
+        if (t === TEXT_MAP[i][0]) { if (el.textContent !== TEXT_MAP[i][1]) el.textContent = TEXT_MAP[i][1]; return; }
+      }
+    });
+  }
+
+  function quickPanelParcel(qp) {
+    var m = (qp.textContent || "").match(/[A-Za-z]{1,6}-\d{1,6}/);
+    return m ? findParcel(m[0]) : null;
+  }
+  function normalizeQuickPanel() {
+    var qp = document.getElementById("pdParcelQuickPanel");
+    if (!qp) return;
+    var btns = Array.prototype.slice.call(qp.querySelectorAll('button[onclick*="__pdPqToggleField"]'));
+    if (!btns.length) return;
+    var p = quickPanelParcel(qp);
+    btns.forEach(function (btn) {
+      var mm = (btn.getAttribute("onclick") || "").match(/__pdPqToggleField\('(\w+)'\)/);
+      if (!mm || FIELDS.indexOf(mm[1]) === -1) return;
+      var field = mm[1];
+      if (p) {
+        var on = Boolean(p[field]);
+        var cls = btn.className.replace(/\bactive-(pa|chi|mb|kd)\b/g, "").replace(/\s+/g, " ").trim();
+        if (on) cls = (cls + " " + QUICK_ACTIVE[field]).trim();
+        if (btn.className !== cls) btn.className = cls;
+        var html = "<span>" + (on ? "☑" : "☐") + " " + LABELS[field] + "</span>";
+        if (btn.innerHTML !== html) btn.innerHTML = html;
+      }
+    });
+    var parent = btns[0].parentElement;
+    var sameParent = btns.every(function (b) { return b.parentElement === parent; });
+    if (!sameParent) return;
+    var idx = function (b) {
+      var mm = (b.getAttribute("onclick") || "").match(/__pdPqToggleField\('(\w+)'\)/);
+      return mm ? FIELDS.indexOf(mm[1]) : 99;
+    };
+    var sorted = btns.slice().sort(function (a, b) { return idx(a) - idx(b); });
+    var inOrder = sorted.every(function (b, i) { return btns[i] === b; });
+    if (!inOrder) sorted.forEach(function (b) { parent.appendChild(b); });
+  }
+
+  var normTimer = null;
+  function normalizeAll() {
+    normalizeTexts();
+    normalizeQuickPanel();
+  }
+  function scheduleNormalize() {
+    clearTimeout(normTimer);
+    normTimer = setTimeout(normalizeAll, 30);
+  }
+  normalizeAll();
+  setTimeout(normalizeAll, 600);
+  try {
+    new MutationObserver(function (muts) {
+      for (var i = 0; i < muts.length; i++) {
+        var t = muts[i].target;
+        if (t && t.closest && t.closest("#map")) continue;
+        scheduleNormalize();
+        return;
+      }
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  } catch (e) {}
+  if (typeof window.renderAll === "function") {
+    var prevRender = window.renderAll;
+    if (!prevRender.__pdNormWrapped) {
+      window.renderAll = function () {
+        var r = prevRender.apply(this, arguments);
+        scheduleNormalize();
+        return r;
+      };
+      window.renderAll.__pdNormWrapped = true;
+    }
+  }
+
+  /* ---------- Kích thước tick tròn: áp dụng cho MỌI lớp tick (qua biến CSS) ---------- */
+  var TICK_KEY = "PD_GPMB_ROUND_TICK_SIZE_PX_V1";
+  var TICK_MIN = 5, TICK_MAX = 36;
+  function clampTick(px) { return Math.max(TICK_MIN, Math.min(TICK_MAX, Math.round(Number(px) || 20))); }
+  var curTickPx = clampTick(localStorage.getItem(TICK_KEY) || 14);
+
+  (function ensureTickSizeStyle() {
+    if (document.getElementById("pdTickSizeStyle")) return;
+    var st = document.createElement("style");
+    st.id = "pdTickSizeStyle";
+    st.textContent =
+      ".pd-parcel-center-tick-btn{position:absolute!important;left:50%!important;top:50%!important;" +
+        "transform:translate(-50%,-50%)!important;box-sizing:border-box!important;" +
+        "width:var(--pd-tick-px,14px)!important;height:var(--pd-tick-px,14px)!important;" +
+        "min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;" +
+        "font-size:max(6px,calc(var(--pd-tick-px,14px) * 0.6))!important;}";
+    document.head.appendChild(st);
+  })();
+
+  function applyTickSize(px) {
+    curTickPx = clampTick(px);
+    document.documentElement.style.setProperty("--pd-tick-px", curTickPx + "px");
+    try { localStorage.setItem(TICK_KEY, String(curTickPx)); } catch (e) {}
+    var lbl = document.getElementById("pdTickSizeValueText");
+    if (lbl) lbl.textContent = curTickPx + "px";
+    return curTickPx;
+  }
+  window.setRoundTickSizePx = function (px) {
+    var v = applyTickSize(px);
+    if (typeof showToast === "function") showToast("Kích thước tick tròn: " + v + " px");
+    return v;
+  };
+  window.stepRoundTickSizePx = function (delta) {
+    return window.setRoundTickSizePx(curTickPx + Number(delta || 0));
+  };
+  applyTickSize(curTickPx);
+  setTimeout(function () { applyTickSize(curTickPx); }, 800);
 
   setTimeout(syncAllCards, 0);
 })();
