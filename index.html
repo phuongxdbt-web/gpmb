@@ -17579,5 +17579,1611 @@ function escAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
 })();
 </script>
 
+
+
+<style id="pdRightDropdownMenuConsolidationStyle">
+  /* Gọn thanh trên cùng: giữ tiêu đề trái, chọn lớp KMZ gọn & nút Menu ▾ cố định mép phải */
+  .top-bar {
+    flex-wrap: nowrap !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    gap: 8px !important;
+    overflow: visible !important;
+  }
+  .top-actions {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 6px !important;
+    overflow: visible !important;
+    margin-left: auto !important;
+  }
+
+  /* Ẩn các nút đóng khung dàn ngang cũ trên thanh trên cùng để dồn vào Menu bên phải */
+  .top-actions > button:not(#pdRightMenuToggleBtn),
+  .top-actions > .btn:not(#pdRightMenuToggleBtn) {
+    display: none !important;
+  }
+
+  /* Giữ ô chọn Lớp KMZ gọn trên thanh trên cùng, ẩn 2 nút Xóa đóng khung bên trong vì đã đưa vào Menu */
+  #kmzQuickDeleteBar {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    padding: 3px 8px !important;
+    border-radius: 8px !important;
+    background: rgba(255, 255, 255, 0.16) !important;
+    border: 1px solid rgba(255, 255, 255, 0.35) !important;
+    box-shadow: none !important;
+    position: static !important;
+  }
+  #kmzQuickDeleteBar > button,
+  #kmzQuickDeleteBar > .btn,
+  #btnPurgeAllKmzNow {
+    display: none !important;
+  }
+  #kmzLayerSelect {
+    max-width: 155px !important;
+    background: #ffffff !important;
+    color: #0f292a !important;
+    border: 1px solid #99c5c0 !important;
+    border-radius: 6px !important;
+    padding: 3px 6px !important;
+    font-size: 11.5px !important;
+    font-weight: 700 !important;
+  }
+  @media (max-width: 520px) {
+    #kmzQuickDeleteBar > span {
+      display: none !important;
+    }
+    #kmzLayerSelect {
+      max-width: 118px !important;
+    }
+  }
+
+  /* Nút Menu ▾ bên phải thanh trên cùng */
+  #pdRightMenuToggleBtn {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    background: #ffffff !important;
+    color: #0f4c5c !important;
+    border: 1.5px solid #99f6e4 !important;
+    border-radius: 9px !important;
+    padding: 6px 12px !important;
+    font-size: 12px !important;
+    font-weight: 800 !important;
+    cursor: pointer !important;
+    flex-shrink: 0 !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18) !important;
+    white-space: nowrap !important;
+  }
+  #pdRightMenuToggleBtn.open {
+    background: #0f766e !important;
+    color: #ffffff !important;
+    border-color: #ffffff !important;
+  }
+
+  /* Bảng menu sổ xuống phía bên phải */
+  #pdRightMenuDropdown {
+    display: none;
+    position: fixed;
+    top: 46px;
+    right: 10px;
+    z-index: 3600;
+    width: 276px;
+    max-width: calc(100vw - 20px);
+    max-height: calc(100vh - 64px);
+    overflow-y: auto;
+    background: #f4fbf9;
+    border: 2px solid #0d9488;
+    border-radius: 14px;
+    padding: 8px;
+    box-shadow: 0 16px 38px rgba(15, 76, 92, 0.34);
+    color: #0f292a;
+    font-size: 12.5px;
+  }
+  #pdRightMenuDropdown.open {
+    display: block;
+  }
+  .pd-rm-group {
+    background: #ffffff;
+    border: 1px solid #cce5e0;
+    border-radius: 10px;
+    padding: 5px;
+    margin-bottom: 7px;
+  }
+  .pd-rm-group:last-child {
+    margin-bottom: 0;
+  }
+  .pd-rm-title {
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: #0f766e;
+    padding: 2px 6px 4px;
+  }
+  .pd-rm-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: transparent;
+    border: 0;
+    border-radius: 7px;
+    padding: 7px 8px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #0f292a;
+    cursor: pointer;
+    text-align: left;
+    font-family: inherit;
+  }
+  .pd-rm-item:hover,
+  .pd-rm-item:active {
+    background: #e0f2fe;
+    color: #0369a1;
+  }
+  .pd-rm-item.danger {
+    color: #b91c1c;
+  }
+  .pd-rm-item.danger:hover,
+  .pd-rm-item.danger:active {
+    background: #fee2e2;
+    color: #991b1b;
+  }
+  .pd-rm-item.accent {
+    color: #0f766e;
+    font-weight: 800;
+  }
+  .pd-rm-badge {
+    background: #0d9488;
+    color: #ffffff;
+    border-radius: 999px;
+    padding: 1px 7px;
+    font-size: 10.5px;
+    font-weight: 800;
+  }
+</style>
+
+<script id="pdRightDropdownMenuConsolidationScript">
+(function initRightDropdownMenuConsolidation() {
+  if (window.__pdRightMenuInitialized) return;
+  window.__pdRightMenuInitialized = true;
+
+  function ensureRightMenuElements() {
+    const topActions = document.querySelector(".top-actions");
+    if (!topActions) return;
+
+    // 1. Tạo nút Menu ▾ ở ngoài cùng bên phải thanh trên cùng
+    let toggleBtn = document.getElementById("pdRightMenuToggleBtn");
+    if (!toggleBtn) {
+      toggleBtn = document.createElement("button");
+      toggleBtn.id = "pdRightMenuToggleBtn";
+      toggleBtn.type = "button";
+      toggleBtn.innerHTML = '<span>☰ Menu</span><span style="font-size:10px;">▾</span>';
+      toggleBtn.title = "Mở danh sách chức năng";
+      toggleBtn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        toggleRightMenuDropdown();
+      });
+      topActions.appendChild(toggleBtn);
+    } else if (toggleBtn.parentNode !== topActions || toggleBtn !== topActions.lastElementChild) {
+      topActions.appendChild(toggleBtn);
+    }
+
+    // 2. Tạo bảng menu sổ xuống bên phải chứa toàn bộ các mục đóng khung
+    let panel = document.getElementById("pdRightMenuDropdown");
+    if (!panel) {
+      panel = document.createElement("div");
+      panel.id = "pdRightMenuDropdown";
+      panel.innerHTML = `
+        <div class="pd-rm-group">
+          <div class="pd-rm-title">Dữ liệu bản đồ & Lớp KMZ</div>
+          <button type="button" class="pd-rm-item accent" data-rm-act="open-kmz">
+            <span>📂 Mở KMZ / KML</span>
+          </button>
+          <button type="button" class="pd-rm-item" data-rm-act="open-boundary">
+            <span>🗺️ Ranh dự án</span>
+          </button>
+          <button type="button" class="pd-rm-item danger" data-rm-act="del-kmz-layer">
+            <span>🗑️ Xóa lớp KMZ đang chọn</span>
+          </button>
+          <button type="button" class="pd-rm-item danger" data-rm-act="purge-all-kmz">
+            <span>🧹 Xóa hết KMZ &amp; bộ nhớ</span>
+          </button>
+        </div>
+
+        <div class="pd-rm-group">
+          <div class="pd-rm-title">Thửa đất &amp; Google Sheets</div>
+          <button type="button" class="pd-rm-item accent" data-rm-act="add-parcel">
+            <span>➕ Thêm thửa mới</span>
+          </button>
+          <button type="button" class="pd-rm-item" data-rm-act="pull-sheet">
+            <span>↻ Tải dữ liệu từ Sheet</span>
+          </button>
+          <button type="button" class="pd-rm-item" data-rm-act="sync-sheet">
+            <span>↑ Đồng bộ lên Sheet</span>
+            <span class="pd-rm-badge" id="pdRmQueueBadge">0</span>
+          </button>
+          <button type="button" class="pd-rm-item" data-rm-act="export-csv">
+            <span>⬇ Xuất báo cáo CSV</span>
+          </button>
+        </div>
+
+        <div class="pd-rm-group">
+          <div class="pd-rm-title">Giao diện &amp; Công cụ GIS</div>
+          <button type="button" class="pd-rm-item" data-rm-act="toggle-layout">
+            <span id="pdRmLayoutLabel">🗺️ Chế độ hiển thị</span>
+          </button>
+          <button type="button" class="pd-rm-item" data-rm-act="toggle-gis-bar">
+            <span>🧭 Thanh công cụ GIS</span>
+          </button>
+          <button type="button" class="pd-rm-item" data-rm-act="open-settings">
+            <span>⚙️ Cài đặt &amp; Sao lưu</span>
+          </button>
+        </div>
+
+        <div class="pd-rm-group">
+          <div class="pd-rm-title">Tài khoản &amp; Phân quyền Key</div>
+          <button type="button" class="pd-rm-item" data-rm-act="open-key-portal">
+            <span id="pdRmKeyLabel">🔑 Nhập / Quản lý Key cá nhân</span>
+          </button>
+          <button type="button" class="pd-rm-item accent" id="pdRmAdminKeyRow" data-rm-act="open-admin-key" style="display:none;">
+            <span>👑 Quản trị Key (Admin)</span>
+          </button>
+        </div>
+      `;
+      document.body.appendChild(panel);
+
+      panel.addEventListener("click", function (ev) {
+        const item = ev.target && ev.target.closest("[data-rm-act]");
+        if (!item) return;
+        const act = item.getAttribute("data-rm-act");
+        closeRightMenuDropdown();
+
+        if (act === "open-kmz") {
+          document.getElementById("kmzFileInput")?.click();
+        } else if (act === "open-boundary") {
+          document.getElementById("projBoundaryInput")?.click();
+        } else if (act === "del-kmz-layer") {
+          if (typeof deleteSelectedKmzLayerNow === "function") deleteSelectedKmzLayerNow();
+        } else if (act === "purge-all-kmz") {
+          if (typeof window.purgeAllKmzAndBoundariesNow === "function") window.purgeAllKmzAndBoundariesNow();
+        } else if (act === "add-parcel") {
+          if (typeof openEditModal === "function") openEditModal();
+        } else if (act === "pull-sheet") {
+          if (typeof pullFromGoogleSheets === "function") pullFromGoogleSheets();
+        } else if (act === "sync-sheet") {
+          if (typeof flushSyncQueue === "function") flushSyncQueue();
+        } else if (act === "export-csv") {
+          if (typeof exportCsvReport === "function") exportCsvReport();
+        } else if (act === "toggle-layout") {
+          if (typeof cycleLayoutMode === "function") cycleLayoutMode();
+        } else if (act === "toggle-gis-bar") {
+          if (typeof window.__pdGisToggleActionBar === "function") window.__pdGisToggleActionBar();
+        } else if (act === "open-settings") {
+          if (typeof openModal === "function") openModal("settingsModal");
+        } else if (act === "open-key-portal") {
+          if (typeof openGpmbKeyModal === "function") openGpmbKeyModal();
+        } else if (act === "open-admin-key") {
+          if (typeof openGpmbAdminKeyModal === "function") openGpmbAdminKeyModal();
+        }
+      });
+    }
+  }
+
+  function syncRightMenuLabels() {
+    const qSrc = document.getElementById("queueCount");
+    const qDst = document.getElementById("pdRmQueueBadge");
+    if (qSrc && qDst) qDst.textContent = qSrc.textContent || "0";
+
+    const laySrc = document.getElementById("btnLayoutMode");
+    const layDst = document.getElementById("pdRmLayoutLabel");
+    if (laySrc && layDst) layDst.textContent = laySrc.textContent || "🗺️ Chế độ hiển thị";
+
+    const keySrc = document.getElementById("gpmbKeyHeaderBtn");
+    const keyDst = document.getElementById("pdRmKeyLabel");
+    if (keySrc && keyDst) keyDst.textContent = keySrc.textContent || "🔑 Nhập Key";
+
+    const admSrc = document.getElementById("gpmbAdminKeyBtn");
+    const admDst = document.getElementById("pdRmAdminKeyRow");
+    if (admDst) {
+      const isAdm = (admSrc && admSrc.style.display !== "none") ||
+        (typeof activeGpmbKeySession !== "undefined" && activeGpmbKeySession && activeGpmbKeySession.role === "ADMIN");
+      admDst.style.display = isAdm ? "flex" : "none";
+    }
+  }
+
+  function positionRightMenuDropdown() {
+    const btn = document.getElementById("pdRightMenuToggleBtn");
+    const panel = document.getElementById("pdRightMenuDropdown");
+    if (!btn || !panel) return;
+    const rect = btn.getBoundingClientRect();
+    panel.style.top = Math.round(rect.bottom + 6) + "px";
+    panel.style.right = Math.max(8, Math.round(window.innerWidth - rect.right)) + "px";
+  }
+
+  function toggleRightMenuDropdown(forceOpen) {
+    ensureRightMenuElements();
+    const btn = document.getElementById("pdRightMenuToggleBtn");
+    const panel = document.getElementById("pdRightMenuDropdown");
+    if (!btn || !panel) return;
+    const next = typeof forceOpen === "boolean" ? forceOpen : !panel.classList.contains("open");
+    if (next) {
+      syncRightMenuLabels();
+      positionRightMenuDropdown();
+    }
+    panel.classList.toggle("open", next);
+    btn.classList.toggle("open", next);
+  }
+
+  function closeRightMenuDropdown() {
+    const btn = document.getElementById("pdRightMenuToggleBtn");
+    const panel = document.getElementById("pdRightMenuDropdown");
+    if (panel) panel.classList.remove("open");
+    if (btn) btn.classList.remove("open");
+  }
+
+  // Đóng menu khi chạm ra ngoài
+  document.addEventListener("click", function (ev) {
+    const panel = document.getElementById("pdRightMenuDropdown");
+    if (!panel || !panel.classList.contains("open")) return;
+    const t = ev.target;
+    if (t && t.closest && (t.closest("#pdRightMenuDropdown") || t.closest("#pdRightMenuToggleBtn"))) return;
+    closeRightMenuDropdown();
+  }, true);
+
+  window.addEventListener("resize", function () {
+    ensureRightMenuElements();
+    const panel = document.getElementById("pdRightMenuDropdown");
+    if (panel && panel.classList.contains("open")) positionRightMenuDropdown();
+  });
+
+  window.addEventListener("DOMContentLoaded", function () {
+    ensureRightMenuElements();
+    syncRightMenuLabels();
+    setTimeout(function () {
+      ensureRightMenuElements();
+      syncRightMenuLabels();
+    }, 350);
+    setTimeout(function () {
+      ensureRightMenuElements();
+      syncRightMenuLabels();
+    }, 850);
+  });
+})();
+</script>
+
+
+
+<style id="pdDuyetPaBlueAndChiTraPinkStyle">
+  .chk-pill.on-pa,
+  .pq-chk-btn.active-pa {
+    background: #dbeafe !important;
+    border-color: #0284c7 !important;
+    color: #0369a1 !important;
+  }
+  .chk-pill.on-chi,
+  .pq-chk-btn.active-chi {
+    background: #fce7f3 !important;
+    border-color: #ec4899 !important;
+    color: #9d174d !important;
+  }
+</style>
+
+<script id="pdDuyetPaBlueAndChiTraPinkScript">
+(function () {
+  var COLOR_STORE_KEY = "PD_GPMB_PA_BLUE_CHI_PINK_V1";
+  var DEFAULT_PA_BLUE = "#0284c7";   // Màu Xanh cho Duyệt phương án
+  var DEFAULT_CHI_PINK = "#ec4899";  // Màu Hồng cho Chi trả
+
+  var cfg = {
+    paColor: DEFAULT_PA_BLUE,
+    chiColor: DEFAULT_CHI_PINK
+  };
+  try {
+    var saved = JSON.parse(localStorage.getItem(COLOR_STORE_KEY) || "null");
+    if (saved) {
+      if (/^#[0-9a-fA-F]{6}$/.test(saved.paColor)) cfg.paColor = saved.paColor;
+      if (/^#[0-9a-fA-F]{6}$/.test(saved.chiColor)) cfg.chiColor = saved.chiColor;
+    }
+  } catch (e) {}
+
+  function saveCfg() {
+    try { localStorage.setItem(COLOR_STORE_KEY, JSON.stringify(cfg)); } catch (e) {}
+  }
+
+  function getPaColor() {
+    var el = document.getElementById("stColorDuyetPA");
+    if (el && /^#[0-9a-fA-F]{6}$/.test(el.value)) cfg.paColor = el.value;
+    return cfg.paColor || DEFAULT_PA_BLUE;
+  }
+
+  function getChiColor() {
+    var el = document.getElementById("stColorChiTra");
+    if (el && /^#[0-9a-fA-F]{6}$/.test(el.value)) cfg.chiColor = el.value;
+    return cfg.chiColor || DEFAULT_CHI_PINK;
+  }
+
+  function getDoneColor() {
+    var el = document.getElementById("stColorDone");
+    return (el && /^#[0-9a-fA-F]{6}$/.test(el.value)) ? el.value : "#10b981";
+  }
+
+  function getNotDoneColor() {
+    var el = document.getElementById("stColorNotDone");
+    return (el && /^#[0-9a-fA-F]{6}$/.test(el.value)) ? el.value : "#ef4444";
+  }
+
+  // Màu trạng thái thửa: Giao MB -> Xanh lá; Chi trả -> Hồng; Duyệt PA -> Xanh; Mặc định -> Đỏ
+  window.getStatusColor = function (p) {
+    if (!p) return getNotDoneColor();
+    if (p._customFillColor && /^#[0-9a-fA-F]{6}$/.test(p._customFillColor)) {
+      return p._customFillColor;
+    }
+    if (p.DaGiaoMB) return getDoneColor();
+    if (p.DaChiTra) return getChiColor();
+    if (p.DaDuyetPA) return getPaColor();
+    return getNotDoneColor();
+  };
+
+  var _prevGetStyle = window.getParcelStrokeAndFill;
+  window.getParcelStrokeAndFill = function (p, isSel) {
+    var base = typeof _prevGetStyle === "function"
+      ? _prevGetStyle.apply(this, arguments)
+      : { strokeColor: "#38bdf8", weight: 2, fillColor: "#10b981", fillOpacity: 0.48 };
+
+    if (!p) return base;
+    var statusCol = window.getStatusColor(p);
+    var hasFlag = Boolean(p.DaGiaoMB || p.DaChiTra || p.DaDuyetPA || p.DaKiemDem || p._customFillColor);
+    var fillMode = (typeof gisStyle !== "undefined" && gisStyle && gisStyle.fillMode) ? gisStyle.fillMode : "status";
+    var strokeMode = (typeof gisStyle !== "undefined" && gisStyle && gisStyle.parcelStrokeMode) ? gisStyle.parcelStrokeMode : "status";
+    var baseOp = (typeof gisStyle !== "undefined" && gisStyle && typeof gisStyle.parcelFillOpacityPct === "number")
+      ? gisStyle.parcelFillOpacityPct / 100
+      : 0.52;
+
+    var strokeColor = isSel
+      ? "#ffffff"
+      : (strokeMode === "custom" && gisStyle && gisStyle.parcelStrokeColor ? gisStyle.parcelStrokeColor : statusCol);
+
+    var fillColor = (fillMode === "custom" && gisStyle && gisStyle.parcelFillColor)
+      ? gisStyle.parcelFillColor
+      : statusCol;
+
+    var fillOpacity = 0;
+    if (fillMode === "none") {
+      fillOpacity = 0;
+    } else if (hasFlag || isSel || fillMode === "custom") {
+      fillOpacity = Math.max(baseOp || 0.52, 0.52);
+    }
+
+    return Object.assign({}, base, {
+      strokeColor: strokeColor,
+      fillColor: fillColor,
+      fillOpacity: fillOpacity
+    });
+  };
+
+  function styleFlagButtonsForParcel(p) {
+    if (!p || !p.MaHoSo) return;
+    var ma = String(p.MaHoSo).trim();
+    var paOn = Boolean(p.DaDuyetPA);
+    var chiOn = Boolean(p.DaChiTra);
+    var paHex = getPaColor();
+    var chiHex = getChiColor();
+
+    document.querySelectorAll('button[data-flag="DaDuyetPA"]').forEach(function (btn) {
+      if (btn.getAttribute("data-ma") && String(btn.getAttribute("data-ma")).trim() !== ma) return;
+      if (btn.classList && btn.classList.contains("chk-pill")) {
+        btn.style.background = paOn ? "#dbeafe" : "";
+        btn.style.borderColor = paOn ? paHex : "";
+        btn.style.color = paOn ? "#0369a1" : "";
+      } else {
+        btn.style.background = paOn ? "#dbeafe" : "#ffffff";
+        btn.style.borderColor = paHex;
+        btn.style.color = paOn ? "#0369a1" : "#0f172a";
+      }
+    });
+
+    document.querySelectorAll('button[data-flag="DaChiTra"]').forEach(function (btn) {
+      if (btn.getAttribute("data-ma") && String(btn.getAttribute("data-ma")).trim() !== ma) return;
+      if (btn.classList && btn.classList.contains("chk-pill")) {
+        btn.style.background = chiOn ? "#fce7f3" : "";
+        btn.style.borderColor = chiOn ? chiHex : "";
+        btn.style.color = chiOn ? "#9d174d" : "";
+      } else {
+        btn.style.background = chiOn ? "#fce7f3" : "#ffffff";
+        btn.style.borderColor = chiHex;
+        btn.style.color = chiOn ? "#9d174d" : "#0f172a";
+      }
+    });
+  }
+
+  function refreshAllVisibleFlagButtons() {
+    var list = (typeof parcels !== "undefined" && Array.isArray(parcels)) ? parcels : [];
+    list.forEach(styleFlagButtonsForParcel);
+  }
+
+  function ensurePaBlueAndChiPinkControlsInDock() {
+    var sec = document.getElementById("gpmbStatusColorSection");
+    if (!sec) return;
+    if (!document.getElementById("stColorDuyetPA")) {
+      var r1 = document.createElement("div");
+      r1.className = "st-status-row-3col";
+      r1.innerHTML = '<span class="dock-lbl">Duyệt PA (Xanh):</span><span></span><input type="color" id="stColorDuyetPA" class="dock-in" style="width:44px;" value="' + getPaColor() + '" oninput="window.__pdUpdatePaChiColors()" />';
+      sec.appendChild(r1);
+    }
+    if (!document.getElementById("stColorChiTra")) {
+      var r2 = document.createElement("div");
+      r2.className = "st-status-row-3col";
+      r2.innerHTML = '<span class="dock-lbl">Chi trả (Hồng):</span><span></span><input type="color" id="stColorChiTra" class="dock-in" style="width:44px;" value="' + getChiColor() + '" oninput="window.__pdUpdatePaChiColors()" />';
+      sec.appendChild(r2);
+    }
+  }
+
+  function refreshLegendBlueAndPink() {
+    var legend = document.querySelector(".map-legend");
+    if (!legend) return;
+    var list = (Array.isArray(window._lastFilteredCache) && window._lastFilteredCache.length > 0)
+      ? window._lastFilteredCache
+      : ((typeof parcels !== "undefined" && Array.isArray(parcels)) ? parcels : []);
+
+    var cntPa = 0, areaPa = 0;
+    var cntChi = 0, areaChi = 0;
+    var cntMb = 0, areaMb = 0;
+
+    list.forEach(function (p) {
+      if (!p) return;
+      var ha = Number(p.DienTich_m2 || 0) / 10000;
+      if (p.DaGiaoMB) { cntMb++; areaMb += ha; }
+      else if (p.DaChiTra) { cntChi++; areaChi += ha; }
+      else if (p.DaDuyetPA) { cntPa++; areaPa += ha; }
+    });
+
+    var fmtHa = function (v) { return v.toFixed(2).replace(".", ",") + " ha"; };
+    var paCol = getPaColor();
+    var chiCol = getChiColor();
+    var mbCol = getDoneColor();
+
+    var extraHtml =
+      '<span class="leg-item"><i class="leg-dot" style="background:' + paCol + ';"></i>Duyệt PA: ' + cntPa + " thửa - " + fmtHa(areaPa) + "</span>" +
+      '<span class="leg-item"><i class="leg-dot" style="background:' + chiCol + ';"></i>Chi trả: ' + cntChi + " thửa - " + fmtHa(areaChi) + "</span>" +
+      '<span class="leg-item"><i class="leg-dot" style="background:' + mbCol + ';"></i>Giao MB: ' + cntMb + " thửa - " + fmtHa(areaMb) + "</span>";
+
+    if (!legend.querySelector("[data-pa-chi-leg='1']")) {
+      var wrap = document.createElement("span");
+      wrap.setAttribute("data-pa-chi-leg", "1");
+      wrap.style.display = "inline-flex";
+      wrap.style.alignItems = "center";
+      wrap.style.gap = "10px";
+      wrap.innerHTML = extraHtml;
+      legend.appendChild(wrap);
+    } else {
+      legend.querySelector("[data-pa-chi-leg='1']").innerHTML = extraHtml;
+    }
+  }
+
+  window.__pdUpdatePaChiColors = function () {
+    cfg.paColor = getPaColor();
+    cfg.chiColor = getChiColor();
+    saveCfg();
+    refreshAllVisibleFlagButtons();
+    refreshLegendBlueAndPink();
+    if (typeof scheduleMapRender === "function") scheduleMapRender();
+  };
+
+  var _prevToggleFlag = window.toggleParcelFlag;
+  if (typeof _prevToggleFlag === "function") {
+    window.toggleParcelFlag = function (maHoSo, field) {
+      var res = _prevToggleFlag.apply(this, arguments);
+      var key = String(maHoSo || "").trim();
+      var list = (typeof parcels !== "undefined" && Array.isArray(parcels)) ? parcels : [];
+      var p = list.find(function (x) { return x && String(x.MaHoSo || "").trim() === key; });
+      if (p) {
+        delete p._customFillColor;
+        styleFlagButtonsForParcel(p);
+      }
+      refreshLegendBlueAndPink();
+      if (typeof scheduleMapRender === "function") scheduleMapRender();
+      return res;
+    };
+  }
+
+  var _prevRenderAll = window.renderAll;
+  if (typeof _prevRenderAll === "function") {
+    window.renderAll = function () {
+      var res = _prevRenderAll.apply(this, arguments);
+      ensurePaBlueAndChiPinkControlsInDock();
+      refreshAllVisibleFlagButtons();
+      refreshLegendBlueAndPink();
+      return res;
+    };
+  }
+
+  window.addEventListener("DOMContentLoaded", function () {
+    setTimeout(function () {
+      ensurePaBlueAndChiPinkControlsInDock();
+      refreshAllVisibleFlagButtons();
+      refreshLegendBlueAndPink();
+      if (typeof scheduleMapRender === "function") scheduleMapRender();
+    }, 350);
+  });
+})();
+</script>
+
+
+
+<style id="pdFull93FillRecycleBinAndConfirmStyle">
+  #pdRecycleBinModal .modal-card {
+    max-width: 620px;
+  }
+  .pd-rb-item {
+    background: #ffffff;
+    border: 1px solid #99d5cc;
+    border-radius: 10px;
+    padding: 9px 11px;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .pd-rb-title {
+    font-weight: 800;
+    font-size: 12.5px;
+    color: #0c4a6e;
+  }
+  .pd-rb-meta {
+    font-size: 11px;
+    color: #0f766e;
+    margin-top: 2px;
+  }
+  .pd-rb-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+</style>
+
+<script id="pdFull93FillRecycleBinAndConfirmScript">
+(function initFullFill93ConfirmDeleteAndRecycleBin() {
+  if (window.__pdV21AddonInitialized) return;
+  window.__pdV21AddonInitialized = true;
+
+  var RECYCLE_BIN_KEY = "PD_GPMB_RECYCLE_BIN_V1";
+  var FULL_OPACITY = 0.93; // Đậm hơn 90% (> 90%) khi tích chọn tình trạng / chọn thửa
+
+  function loadRecycleBin() {
+    try {
+      var raw = localStorage.getItem(RECYCLE_BIN_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveRecycleBin(list) {
+    try {
+      localStorage.setItem(RECYCLE_BIN_KEY, JSON.stringify(Array.isArray(list) ? list : []));
+    } catch (e) {
+      // Nếu vượt dung lượng localStorage do nhiều polygon lớn, lưu bản gọn không kèm polygon hoặc giữ các bản mới nhất
+      try {
+        var trimmed = (Array.isArray(list) ? list : []).slice(0, 15).map(function (entry) {
+          var copy = Object.assign({}, entry);
+          if (Array.isArray(copy.parcels) && copy.parcels.length > 250) {
+            copy.parcels = copy.parcels.map(function (p) {
+              var pc = Object.assign({}, p);
+              delete pc.polygon;
+              return pc;
+            });
+          }
+          return copy;
+        });
+        localStorage.setItem(RECYCLE_BIN_KEY, JSON.stringify(trimmed));
+      } catch (e2) {}
+    }
+    updateRecycleBinBadge();
+  }
+
+  function updateRecycleBinBadge() {
+    var bin = loadRecycleBin();
+    var badge = document.getElementById("pdRmRecycleBadge");
+    if (badge) badge.textContent = String(bin.length);
+  }
+
+  function pushToRecycleBin(entry) {
+    if (!entry) return;
+    var bin = loadRecycleBin();
+    entry.id = entry.id || ("rb_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6));
+    entry.deletedAt = entry.deletedAt || new Date().toLocaleString("vi-VN");
+    bin.unshift(entry);
+    saveRecycleBin(bin);
+  }
+
+  function attachPolygonsToParcelList(list) {
+    return (Array.isArray(list) ? list : []).map(function (p) {
+      if (!p) return p;
+      var poly = p.polygon || (typeof runtimePolygonMap !== "undefined" && runtimePolygonMap ? runtimePolygonMap.get(p.MaHoSo) : null) || null;
+      return Object.assign({}, p, { polygon: poly });
+    });
+  }
+
+  // 1. Tô full thửa đậm > 90% (0.93) khi thửa có tích trạng thái hoặc được chọn
+  var _prevStyleFn = window.getParcelStrokeAndFill;
+  window.getParcelStrokeAndFill = function (p, isSel) {
+    var base = typeof _prevStyleFn === "function"
+      ? _prevStyleFn.apply(this, arguments)
+      : { strokeColor: "#38bdf8", weight: 2, fillColor: "#10b981", fillOpacity: 0.48 };
+
+    if (!p) return base;
+    var hasStatusChecked = Boolean(p.DaDuyetPA || p.DaChiTra || p.DaGiaoMB || p.DaKiemDem);
+    var statusCol = typeof window.getStatusColor === "function" ? window.getStatusColor(p) : (base.fillColor || "#10b981");
+    var strokeMode = (typeof gisStyle !== "undefined" && gisStyle && gisStyle.parcelStrokeMode) ? gisStyle.parcelStrokeMode : "status";
+    var fillMode = (typeof gisStyle !== "undefined" && gisStyle && gisStyle.fillMode) ? gisStyle.fillMode : "status";
+
+    var strokeColor = isSel
+      ? "#ffffff"
+      : (strokeMode === "custom" && gisStyle && gisStyle.parcelStrokeColor ? gisStyle.parcelStrokeColor : statusCol);
+
+    var fillColor = (fillMode === "custom" && gisStyle && gisStyle.parcelFillColor)
+      ? gisStyle.parcelFillColor
+      : statusCol;
+
+    var fillOpacity = 0;
+    if (fillMode === "none") {
+      fillOpacity = 0;
+    } else if (hasStatusChecked || isSel || fillMode === "custom") {
+      fillOpacity = FULL_OPACITY;
+    }
+
+    return Object.assign({}, base, {
+      strokeColor: strokeColor,
+      fillColor: fillColor,
+      fillOpacity: fillOpacity
+    });
+  };
+
+  // Đảm bảo khi tick chọn tình trạng (Duyệt PA / Chi trả / Giao MB / Kiểm đếm) bản đồ vẽ lại ngay với độ đậm > 90%
+  var _prevToggleFlag = window.toggleParcelFlag;
+  if (typeof _prevToggleFlag === "function") {
+    window.toggleParcelFlag = function (maHoSo, field) {
+      var res = _prevToggleFlag.apply(this, arguments);
+      var key = String(maHoSo || "").trim();
+      var list = (typeof parcels !== "undefined" && Array.isArray(parcels)) ? parcels : [];
+      var p = list.find(function (x) { return x && String(x.MaHoSo || "").trim() === key; });
+      if (p) {
+        delete p._customFillColor;
+      }
+      if (typeof renderAll === "function") renderAll();
+      if (typeof scheduleMapRender === "function") scheduleMapRender();
+      if (typeof renderMapAll === "function") {
+        try { renderMapAll(); } catch (e) {}
+      }
+      return res;
+    };
+  }
+
+  // 2. Xác nhận "Bạn có chắc chắn xóa không?" + lưu thùng rác khi Xóa lớp KMZ hoặc Xóa hết
+  var _rawDeleteLayer = window.deleteSelectedKmzLayerNow;
+  window.deleteSelectedKmzLayerNow = function () {
+    var sel = document.getElementById("kmzLayerSelect");
+    var chosenLayer = sel ? String(sel.value || "").trim() : "";
+    if (!chosenLayer) {
+      if (typeof showToast === "function") showToast("Chưa có lớp KMZ nào để xóa.");
+      return;
+    }
+    var ok = window.confirm('Bạn có chắc chắn xóa không?
+Lớp KMZ: "' + chosenLayer + '" (sẽ chuyển vào Thùng rác để có thể phục hồi).');
+    if (!ok) return;
+
+    var list = (typeof parcels !== "undefined" && Array.isArray(parcels)) ? parcels : [];
+    var removedParcels = attachPolygonsToParcelList(list.filter(function (p) {
+      return p && (p.PhanKhu === chosenLayer || p.NguonFile === chosenLayer);
+    }));
+    var removedBounds = (typeof projectBoundaries !== "undefined" && Array.isArray(projectBoundaries))
+      ? projectBoundaries.filter(function (pb) {
+          return pb && (pb.project === chosenLayer || (removedParcels[0] && pb.project === removedParcels[0].DuAn));
+        })
+      : [];
+
+    if (removedParcels.length > 0 || removedBounds.length > 0) {
+      pushToRecycleBin({
+        type: "kmz_layer",
+        label: "Lớp KMZ: " + chosenLayer,
+        project: (removedParcels[0] && removedParcels[0].DuAn) || "",
+        parcelCount: removedParcels.length,
+        areaM2: removedParcels.reduce(function (s, p) { return s + Number(p.DienTich_m2 || 0); }, 0),
+        parcels: removedParcels,
+        boundaries: removedBounds
+      });
+    }
+
+    if (typeof _rawDeleteLayer === "function") {
+      _rawDeleteLayer.apply(this, arguments);
+    }
+    updateRecycleBinBadge();
+  };
+
+  var _rawPurgeAll = window.purgeAllKmzAndBoundariesNow;
+  window.purgeAllKmzAndBoundariesNow = async function () {
+    var list = (typeof parcels !== "undefined" && Array.isArray(parcels)) ? parcels : [];
+    var bounds = (typeof projectBoundaries !== "undefined" && Array.isArray(projectBoundaries)) ? projectBoundaries : [];
+    if (!list.length && !bounds.length) {
+      if (typeof showToast === "function") showToast("Hiện chưa có dữ liệu KMZ hoặc ranh dự án nào.");
+      return;
+    }
+    var ok = window.confirm('Bạn có chắc chắn xóa không?
+Thao tác này sẽ xóa toàn bộ KMZ & ranh dự án hiện tại và lưu dự phòng vào Thùng rác.');
+    if (!ok) return;
+
+    pushToRecycleBin({
+      type: "purge_all",
+      label: "Xóa hết toàn bộ dữ liệu (" + list.length + " thửa, " + bounds.length + " ranh)",
+      project: "Toàn bộ",
+      parcelCount: list.length,
+      areaM2: list.reduce(function (s, p) { return s + Number(p.DienTich_m2 || 0); }, 0),
+      parcels: attachPolygonsToParcelList(list),
+      boundaries: bounds.slice()
+    });
+
+    if (typeof _rawPurgeAll === "function") {
+      await _rawPurgeAll.apply(this, arguments);
+    }
+    updateRecycleBinBadge();
+  };
+
+  // Lưu thửa đơn lẻ vào thùng rác khi xóa trong modal Sửa hồ sơ
+  var _rawDeleteParcel = window.deleteEditingParcel;
+  if (typeof _rawDeleteParcel === "function") {
+    window.deleteEditingParcel = function () {
+      var edId = typeof editingMaHoSo !== "undefined" ? editingMaHoSo : null;
+      var list = (typeof parcels !== "undefined" && Array.isArray(parcels)) ? parcels : [];
+      var target = edId ? list.find(function (x) { return x && x.MaHoSo === edId; }) : null;
+      if (target) {
+        pushToRecycleBin({
+          type: "single_parcel",
+          label: "Thửa " + (target.SoThua || target.MaHoSo) + " • " + (target.ChuHo || ""),
+          project: target.DuAn || "",
+          parcelCount: 1,
+          areaM2: Number(target.DienTich_m2 || 0),
+          parcels: attachPolygonsToParcelList([target]),
+          boundaries: []
+        });
+      }
+      _rawDeleteParcel.apply(this, arguments);
+      updateRecycleBinBadge();
+    };
+  }
+
+  // 3. Modal Thùng rác & Phục hồi / Dự phòng
+  function ensureRecycleBinModal() {
+    if (document.getElementById("pdRecycleBinModal")) return;
+    var modal = document.createElement("div");
+    modal.className = "modal-backdrop";
+    modal.id = "pdRecycleBinModal";
+    modal.innerHTML =
+      '<div class="modal-card">' +
+        '<div class="modal-head">' +
+          '<span>🗑️ Thùng rác &amp; Dự phòng phục hồi</span>' +
+          '<button type="button" class="btn" onclick="closeModal('pdRecycleBinModal')">✕</button>' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">' +
+          '<button type="button" class="btn btn-cyan" onclick="window.__pdExportRecycleBinBackup()">💾 Tải dự phòng Thùng rác (.JSON)</button>' +
+          '<button type="button" class="btn btn-red" style="margin-left:auto;" onclick="window.__pdEmptyRecycleBinNow()">🔥 Làm rỗng thùng rác</button>' +
+        '</div>' +
+        '<div id="pdRecycleBinListBox" style="max-height:58vh;overflow-y:auto;"></div>' +
+      '</div>';
+    document.body.appendChild(modal);
+  }
+
+  window.openRecycleBinModal = function () {
+    ensureRecycleBinModal();
+    renderRecycleBinList();
+    if (typeof openModal === "function") openModal("pdRecycleBinModal");
+    else document.getElementById("pdRecycleBinModal")?.classList.add("open");
+  };
+
+  function renderRecycleBinList() {
+    var box = document.getElementById("pdRecycleBinListBox");
+    if (!box) return;
+    var bin = loadRecycleBin();
+    updateRecycleBinBadge();
+
+    if (!bin.length) {
+      box.innerHTML = '<div style="padding:18px;text-align:center;color:#0f766e;font-size:12.5px;">Thùng rác đang trống. Các lớp KMZ hoặc thửa xóa đi sẽ được lưu tại đây để phục hồi.</div>';
+      return;
+    }
+
+    box.innerHTML = bin.map(function (entry, idx) {
+      var haStr = (Number(entry.areaM2 || 0) / 10000).toFixed(2).replace(".", ",") + " ha";
+      return (
+        '<div class="pd-rb-item">' +
+          '<div>' +
+            '<div class="pd-rb-title">' + esc(entry.label || "Mục đã xóa") + '</div>' +
+            '<div class="pd-rb-meta">' +
+              (entry.project ? 'Dự án: <b>' + esc(entry.project) + '</b> • ' : '') +
+              'Số thửa: <b>' + Number(entry.parcelCount || 0) + '</b> • ' +
+              'Diện tích: <b>' + haStr + '</b> • ' +
+              'Xóa lúc: ' + esc(entry.deletedAt || "") +
+            '</div>' +
+          '</div>' +
+          '<div class="pd-rb-actions">' +
+            '<button type="button" class="btn btn-green" style="padding:4px 9px;" onclick="window.__pdRestoreRecycleEntry(' + idx + ')">♻️ Phục hồi</button>' +
+            '<button type="button" class="btn btn-red" style="padding:4px 8px;" title="Xóa mục này khỏi thùng rác" onclick="window.__pdRemoveRecycleEntry(' + idx + ')">✕</button>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join("");
+  }
+
+  window.__pdRestoreRecycleEntry = function (idx) {
+    var bin = loadRecycleBin();
+    var entry = bin[idx];
+    if (!entry) return;
+
+    var restoredParcels = Array.isArray(entry.parcels) ? entry.parcels : [];
+    var restoredBounds = Array.isArray(entry.boundaries) ? entry.boundaries : [];
+
+    if (typeof parcels !== "undefined" && Array.isArray(parcels)) {
+      var existingCodes = new Set(parcels.map(function (x) { return x && x.MaHoSo; }));
+      restoredParcels.forEach(function (p) {
+        if (!p || !p.MaHoSo) return;
+        if (existingCodes.has(p.MaHoSo)) {
+          p.MaHoSo = p.MaHoSo + "-PH";
+        }
+        parcels.unshift(p);
+      });
+      if (typeof savePolygonsToRuntime === "function") {
+        savePolygonsToRuntime(restoredParcels);
+      }
+    }
+
+    if (typeof projectBoundaries !== "undefined" && Array.isArray(projectBoundaries) && restoredBounds.length > 0) {
+      restoredBounds.forEach(function (pb) {
+        if (pb) projectBoundaries.push(pb);
+      });
+    }
+
+    bin.splice(idx, 1);
+    saveRecycleBin(bin);
+
+    if (typeof persistLocal === "function") persistLocal();
+    if (typeof refreshProjectFilterOptions === "function") refreshProjectFilterOptions();
+    if (typeof renderAll === "function") renderAll();
+    if (typeof scheduleMapRender === "function") scheduleMapRender();
+
+    renderRecycleBinList();
+    if (typeof showToast === "function") {
+      showToast("Đã phục hồi " + restoredParcels.length + " thửa từ Thùng rác!");
+    }
+  };
+
+  window.__pdRemoveRecycleEntry = function (idx) {
+    var ok = window.confirm("Bạn có chắc chắn xóa vĩnh viễn mục này khỏi Thùng rác không?");
+    if (!ok) return;
+    var bin = loadRecycleBin();
+    bin.splice(idx, 1);
+    saveRecycleBin(bin);
+    renderRecycleBinList();
+  };
+
+  window.__pdEmptyRecycleBinNow = function () {
+    var bin = loadRecycleBin();
+    if (!bin.length) {
+      if (typeof showToast === "function") showToast("Thùng rác đã trống.");
+      return;
+    }
+    var ok = window.confirm("Bạn có chắc chắn xóa không?
+Toàn bộ " + bin.length + " mục trong Thùng rác sẽ bị xóa vĩnh viễn.");
+    if (!ok) return;
+    saveRecycleBin([]);
+    renderRecycleBinList();
+    if (typeof showToast === "function") showToast("Đã làm rỗng Thùng rác.");
+  };
+
+  window.__pdExportRecycleBinBackup = function () {
+    var bin = loadRecycleBin();
+    var blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), recycleBin: bin }, null, 2)], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "PD_GPMB_ThungRac_DuPhong_" + new Date().toISOString().slice(0, 10) + ".json";
+    a.click();
+  };
+
+  // Thêm mục Thùng rác vào Menu sổ xuống phía bên phải
+  function injectRecycleBinMenuRowIntoRightDropdown() {
+    var panel = document.getElementById("pdRightMenuDropdown");
+    if (!panel || document.getElementById("pdRmRecycleRow")) return;
+    var firstGroup = panel.querySelector(".pd-rm-group");
+    if (!firstGroup) return;
+
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "pd-rm-item accent";
+    btn.id = "pdRmRecycleRow";
+    btn.innerHTML = '<span>🗑️ Thùng rác &amp; Phục hồi</span><span class="pd-rm-badge" id="pdRmRecycleBadge">0</span>';
+    btn.addEventListener("click", function () {
+      var dd = document.getElementById("pdRightMenuDropdown");
+      var tb = document.getElementById("pdRightMenuToggleBtn");
+      if (dd) dd.classList.remove("open");
+      if (tb) tb.classList.remove("open");
+      window.openRecycleBinModal();
+    });
+    firstGroup.appendChild(btn);
+    updateRecycleBinBadge();
+  }
+
+  window.addEventListener("DOMContentLoaded", function () {
+    ensureRecycleBinModal();
+    injectRecycleBinMenuRowIntoRightDropdown();
+    updateRecycleBinBadge();
+    setTimeout(function () {
+      ensureRecycleBinModal();
+      injectRecycleBinMenuRowIntoRightDropdown();
+      updateRecycleBinBadge();
+      if (typeof scheduleMapRender === "function") scheduleMapRender();
+    }, 350);
+  });
+})();
+</script>
+
+
+
+<script id="pdExactFullParcelStatusFillV23Script">
+(function initExactFullParcelStatusFillV23() {
+  if (window.__pdExactFullParcelStatusFillV23Ready) return;
+  window.__pdExactFullParcelStatusFillV23Ready = true;
+
+  var FULL_FILL_OPACITY = 0.93;
+
+  function getMapRef() {
+    if (typeof map !== "undefined" && map) return map;
+    return window.map || null;
+  }
+
+  function getParcelsRef() {
+    if (typeof parcels !== "undefined" && Array.isArray(parcels)) return parcels;
+    return Array.isArray(window.parcels) ? window.parcels : [];
+  }
+
+  function hasAnyStatusFlag(p) {
+    return Boolean(p && (p.DaGiaoMB || p.DaChiTra || p.DaDuyetPA || p.DaKiemDem));
+  }
+
+  function getStatusHexColor(p) {
+    if (!p) return "#ef4444";
+    if (p._customFillColor && /^#[0-9a-fA-F]{6}$/.test(p._customFillColor)) {
+      return p._customFillColor;
+    }
+    if (typeof window.getStatusColor === "function") {
+      return window.getStatusColor(p);
+    }
+    if (p.DaGiaoMB) return "#10b981";
+    if (p.DaChiTra) return "#ec4899";
+    if (p.DaDuyetPA) return "#0284c7";
+    if (p.DaKiemDem) return "#8b5cf6";
+    return "#ef4444";
+  }
+
+  // Dò đúng đường biên khép kín đầy đủ của thửa từ các đoạn nét KMZ quanh tâm thửa (giống hệt Hình 1)
+  function traceExactFullRingForParcel(p, latlng) {
+    if (!p) return null;
+
+    // Nếu đã có vòng biên chuẩn được dò đầy đủ trước đó thì dùng ngay
+    if (Array.isArray(p._tracedFullRing) && p._tracedFullRing.length >= 3) {
+      return p._tracedFullRing;
+    }
+
+    // Nếu thửa có polygon gốc từ file KMZ (không phải đa giác tam giác/mảnh tự sinh bị lỗi)
+    var existingPoly = (!p._autoPaintedPoly && Array.isArray(p.polygon) && p.polygon.length >= 3)
+      ? p.polygon
+      : ((!p._autoPaintedPoly && typeof runtimePolygonMap !== "undefined" && runtimePolygonMap)
+          ? runtimePolygonMap.get(p.MaHoSo)
+          : null);
+    if (Array.isArray(existingPoly) && existingPoly.length >= 3) {
+      p._tracedFullRing = existingPoly;
+      return existingPoly;
+    }
+
+    var m = getMapRef();
+    if (!m || !window.L) return null;
+
+    var c = null;
+    if (latlng) {
+      c = Array.isArray(latlng) ? [Number(latlng[0]), Number(latlng[1])] : [Number(latlng.lat), Number(latlng.lng)];
+    } else if (Array.isArray(p._centerLatLng) && p._centerLatLng.length >= 2) {
+      c = [Number(p._centerLatLng[0]), Number(p._centerLatLng[1])];
+    } else if (Array.isArray(p._labelLatLng) && p._labelLatLng.length >= 2) {
+      c = [Number(p._labelLatLng[0]), Number(p._labelLatLng[1])];
+    }
+    if (!c || isNaN(c[0]) || isNaN(c[1])) return null;
+
+    var lat0 = c[0], lon0 = c[1];
+    var kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
+    var area0 = Number(p.DienTich_m2 || 0);
+    var R = area0 > 0 ? Math.max(160, 2.6 * Math.sqrt(area0)) : 160;
+
+    var segs = [];
+    var skip = [
+      window.__pdStablePaintLayer,
+      window.__pdOuterParcelPaintLayer,
+      window.__pdStatusPaintedLayer,
+      window.__pdExactFullStatusLayer
+    ];
+
+    function nearOrigin(x1, y1, x2, y2) {
+      var dx = x2 - x1, dy = y2 - y1, len2 = dx * dx + dy * dy;
+      var t = len2 > 0 ? Math.max(0, Math.min(1, -(x1 * dx + y1 * dy) / len2)) : 0;
+      var px = x1 + t * dx, py = y1 + t * dy;
+      return px * px + py * py <= R * R;
+    }
+    function addSeg(a, b) {
+      var x1 = (a.lng - lon0) * kx, y1 = (a.lat - lat0) * ky;
+      var x2 = (b.lng - lon0) * kx, y2 = (b.lat - lat0) * ky;
+      if (nearOrigin(x1, y1, x2, y2)) segs.push([x1, y1, x2, y2]);
+    }
+    function walk(arr, closed) {
+      if (!Array.isArray(arr) || arr.length === 0) return;
+      if (arr[0] && typeof arr[0].lat === "number") {
+        for (var i = 0; i < arr.length - 1; i++) addSeg(arr[i], arr[i + 1]);
+        if (closed && arr.length > 2) addSeg(arr[arr.length - 1], arr[0]);
+        return;
+      }
+      for (var j = 0; j < arr.length; j++) walk(arr[j], closed);
+    }
+    function visit(layer) {
+      if (!layer || skip.indexOf(layer) !== -1) return;
+      if (layer.options && layer.options.color === "#ffffff" && layer.options.interactive === false) return;
+      if (typeof layer.getLatLngs === "function") {
+        var closed = typeof L.Polygon === "function" && layer instanceof L.Polygon;
+        walk(layer.getLatLngs(), closed);
+      } else if (typeof layer.eachLayer === "function") {
+        layer.eachLayer(visit);
+      }
+    }
+    m.eachLayer(visit);
+    if (segs.length < 3) return null;
+
+    var TWO_PI = 2 * Math.PI, angles = [];
+    for (var k = 0; k < 240; k++) angles.push(k * TWO_PI / 240);
+    segs.forEach(function (sg) {
+      [[sg[0], sg[1]], [sg[2], sg[3]]].forEach(function (v) {
+        if (Math.hypot(v[0], v[1]) > R) return;
+        var a = Math.atan2(v[1], v[0]);
+        angles.push(a, a + 1e-4, a - 1e-4);
+      });
+    });
+    angles = angles.map(function (a) { return ((a % TWO_PI) + TWO_PI) % TWO_PI; });
+    angles.sort(function (a, b) { return a - b; });
+
+    var pts = [], misses = 0;
+    for (var q = 0; q < angles.length; q++) {
+      var th = angles[q], dx = Math.cos(th), dy = Math.sin(th);
+      var best = Infinity;
+      for (var r = 0; r < segs.length; r++) {
+        var sg = segs[r];
+        var ex = sg[2] - sg[0], ey = sg[3] - sg[1];
+        var den = dx * ey - dy * ex;
+        if (Math.abs(den) < 1e-12) continue;
+        var t = (sg[0] * ey - sg[1] * ex) / den;
+        var s = (sg[0] * dy - sg[1] * dx) / den;
+        if (t > 1e-6 && s >= -1e-9 && s <= 1 + 1e-9 && t < best) best = t;
+      }
+      if (best === Infinity) { misses++; best = R; }
+      pts.push([dx * best, dy * best]);
+    }
+    if (misses / angles.length > 0.03) return null;
+
+    var a2 = 0;
+    for (var i = 0; i < pts.length; i++) {
+      var j2 = (i + 1) % pts.length;
+      a2 += pts[i][0] * pts[j2][1] - pts[j2][0] * pts[i][1];
+    }
+    var area = Math.abs(a2) / 2;
+    if (area0 > 0) {
+      var ratio = area / area0;
+      if (ratio < 0.45 || ratio > 1.75) return null;
+    }
+
+    var ring = pts.map(function (xy) { return [lat0 + xy[1] / ky, lon0 + xy[0] / kx]; });
+    if (ring.length >= 3) {
+      p._tracedFullRing = ring;
+      p.polygon = ring;
+      delete p._autoPaintedPoly;
+      if (typeof runtimePolygonMap !== "undefined" && runtimePolygonMap) {
+        runtimePolygonMap.set(p.MaHoSo, ring);
+      }
+      if (typeof runtimeBoundsMap !== "undefined" && runtimeBoundsMap && typeof computeQuickBounds === "function") {
+        runtimeBoundsMap.set(p.MaHoSo, computeQuickBounds(ring));
+      }
+    }
+    return ring;
+  }
+
+  function renderAllStatusFullParcels() {
+    var m = getMapRef();
+    if (!m || !window.L) return;
+
+    // Dọn các lớp tô mảnh/lệch cũ nếu có
+    if (window.__pdStablePaintLayer && typeof window.__pdStablePaintLayer.clearLayers === "function") {
+      try { window.__pdStablePaintLayer.clearLayers(); } catch (e) {}
+    }
+    if (window.__pdOuterParcelPaintLayer && typeof window.__pdOuterParcelPaintLayer.clearLayers === "function") {
+      try { window.__pdOuterParcelPaintLayer.clearLayers(); } catch (e) {}
+    }
+    if (window.__pdStatusPaintedLayer && typeof window.__pdStatusPaintedLayer.clearLayers === "function") {
+      try { window.__pdStatusPaintedLayer.clearLayers(); } catch (e) {}
+    }
+
+    if (!window.__pdExactFullStatusLayer) {
+      window.__pdExactFullStatusLayer = L.layerGroup().addTo(m);
+    }
+    var layer = window.__pdExactFullStatusLayer;
+    layer.clearLayers();
+
+    var list = getParcelsRef();
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      if (!p || !hasAnyStatusFlag(p)) continue;
+
+      if (p._autoPaintedPoly) {
+        delete p.polygon;
+        delete p._autoPaintedPoly;
+        if (typeof runtimePolygonMap !== "undefined" && runtimePolygonMap) {
+          runtimePolygonMap.delete(p.MaHoSo);
+        }
+      }
+
+      var ring = traceExactFullRingForParcel(p, null);
+      if (!Array.isArray(ring) || ring.length < 3) continue;
+
+      var col = getStatusHexColor(p);
+      L.polygon(ring, {
+        renderer: typeof canvasRenderer !== "undefined" ? canvasRenderer : undefined,
+        interactive: false,
+        color: col,
+        weight: 2.5,
+        fillColor: col,
+        fillOpacity: FULL_FILL_OPACITY
+      }).addTo(layer);
+    }
+  }
+
+  window.repaintAllPaintedParcelsStably = renderAllStatusFullParcels;
+  window.renderOuterParcelFillsOnly = renderAllStatusFullParcels;
+
+  // Khi mở popup từ nút tick tâm thửa: lưu tọa độ tâm để dò đúng vòng biên đầy đủ
+  var _origOpenPopup = window.openParcelMapPopup;
+  if (typeof _origOpenPopup === "function") {
+    window.openParcelMapPopup = function (p, latlng) {
+      if (p && latlng) {
+        var ll = Array.isArray(latlng) ? [Number(latlng[0]), Number(latlng[1])] : [Number(latlng.lat), Number(latlng.lng)];
+        if (!isNaN(ll[0]) && !isNaN(ll[1])) {
+          p._centerLatLng = ll;
+          traceExactFullRingForParcel(p, ll);
+        }
+      }
+      return _origOpenPopup.apply(this, arguments);
+    };
+  }
+
+  var _origEditableCard = window.__pdOpenEditableParcelStatusCard;
+  if (typeof _origEditableCard === "function") {
+    window.__pdOpenEditableParcelStatusCard = function (maHoSo, lat, lon, ev) {
+      var res = _origEditableCard.apply(this, arguments);
+      var list = getParcelsRef();
+      var p = list.find(function (x) { return x && String(x.MaHoSo).trim() === String(maHoSo).trim(); });
+      if (p && isFinite(Number(lat)) && isFinite(Number(lon))) {
+        p._centerLatLng = [Number(lat), Number(lon)];
+        traceExactFullRingForParcel(p, [Number(lat), Number(lon)]);
+      }
+      renderAllStatusFullParcels();
+      return res;
+    };
+  }
+
+  // Khi tick chọn tình trạng thửa đất: dò vòng biên đầy đủ (giống Hình 1) và tô màu tương ứng full hết thửa (>90%)
+  var _origToggleFlag = window.toggleParcelFlag;
+  if (typeof _origToggleFlag === "function") {
+    window.toggleParcelFlag = function (maHoSo, field) {
+      var list = getParcelsRef();
+      var p = list.find(function (x) { return x && String(x.MaHoSo).trim() === String(maHoSo).trim(); });
+      if (p) {
+        if (p._autoPaintedPoly) {
+          delete p.polygon;
+          delete p._autoPaintedPoly;
+          if (typeof runtimePolygonMap !== "undefined" && runtimePolygonMap) {
+            runtimePolygonMap.delete(p.MaHoSo);
+          }
+        }
+        traceExactFullRingForParcel(p, p._centerLatLng || p._labelLatLng || null);
+      }
+
+      var res = _origToggleFlag.apply(this, arguments);
+
+      if (p) {
+        traceExactFullRingForParcel(p, p._centerLatLng || p._labelLatLng || null);
+      }
+      renderAllStatusFullParcels();
+      if (typeof scheduleMapRender === "function") scheduleMapRender();
+      return res;
+    };
+  }
+
+  var _origRenderMapAll = window.renderMapAll;
+  if (typeof _origRenderMapAll === "function") {
+    window.renderMapAll = function () {
+      var res = _origRenderMapAll.apply(this, arguments);
+      renderAllStatusFullParcels();
+      return res;
+    };
+  }
+
+  window.addEventListener("DOMContentLoaded", function () {
+    setTimeout(renderAllStatusFullParcels, 400);
+    setTimeout(renderAllStatusFullParcels, 1000);
+  });
+})();
+</script>
+
+
+
+<style id="pdSolid100PercentFillStyleV24">
+  /* Đảm bảo lớp phủ nền thửa được tô đậm 100% không bị làm mờ */
+  .leaflet-overlay-pane svg path.pd-solid-100-path {
+    fill-opacity: 1 !important;
+  }
+</style>
+
+<script id="pdSolid100PercentFillScriptV24">
+(function initSolid100PercentFillV24() {
+  if (window.__pdSolid100PercentFillV24Ready) return;
+  window.__pdSolid100PercentFillV24Ready = true;
+
+  var SOLID_OPACITY = 1.0; // Tô màu nền đậm 100%
+
+  function getMapRef() {
+    if (typeof map !== "undefined" && map) return map;
+    return window.map || null;
+  }
+
+  function getParcelsRef() {
+    if (typeof parcels !== "undefined" && Array.isArray(parcels)) return parcels;
+    return Array.isArray(window.parcels) ? window.parcels : [];
+  }
+
+  function hasAnyStatus(p) {
+    return Boolean(p && (p.DaGiaoMB || p.DaChiTra || p.DaDuyetPA || p.DaKiemDem));
+  }
+
+  function resolveColor(p) {
+    if (!p) return "#10b981";
+    if (p._customFillColor && /^#[0-9a-fA-F]{6}$/.test(p._customFillColor)) {
+      return p._customFillColor;
+    }
+    if (typeof window.getStatusColor === "function") {
+      return window.getStatusColor(p);
+    }
+    if (p.DaGiaoMB) return "#10b981";
+    if (p.DaChiTra) return "#ec4899";
+    if (p.DaDuyetPA) return "#0284c7";
+    if (p.DaKiemDem) return "#8b5cf6";
+    return "#10b981";
+  }
+
+  // Dựng đa giác bao quanh điểm tâm/nhãn thửa từ các nét lân cận (hoặc khung bao quanh hợp lý) khi dò tia bị hở/thiếu đỉnh
+  function buildFallbackRingFromNearbySegments(p, anchorLL) {
+    var m = getMapRef();
+    var c = null;
+    if (Array.isArray(anchorLL) && anchorLL.length >= 2) {
+      c = [Number(anchorLL[0]), Number(anchorLL[1])];
+    } else if (p && Array.isArray(p._centerLatLng) && p._centerLatLng.length >= 2) {
+      c = [Number(p._centerLatLng[0]), Number(p._centerLatLng[1])];
+    } else if (p && Array.isArray(p._labelLatLng) && p._labelLatLng.length >= 2) {
+      c = [Number(p._labelLatLng[0]), Number(p._labelLatLng[1])];
+    } else if (p && Array.isArray(p.polygon) && p.polygon.length >= 3) {
+      return p.polygon;
+    } else if (p && typeof runtimePolygonMap !== "undefined" && runtimePolygonMap && runtimePolygonMap.get(p.MaHoSo)) {
+      var rp = runtimePolygonMap.get(p.MaHoSo);
+      if (Array.isArray(rp) && rp.length >= 3) return rp;
+    }
+    if (!c || isNaN(c[0]) || isNaN(c[1])) return null;
+
+    var lat0 = c[0], lon0 = c[1];
+    var kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
+    var area0 = Number((p && p.DienTich_m2) || 0);
+    var maxR = area0 > 0 ? Math.max(95, Math.min(260, 1.8 * Math.sqrt(area0))) : 120;
+
+    var nearVerts = [];
+    if (m && typeof m.eachLayer === "function") {
+      m.eachLayer(function (layer) {
+        if (!layer || layer === window.__pdSolid100Layer || layer === window.__pdExactFullStatusLayer) return;
+        if (typeof layer.getLatLngs === "function") {
+          var flat = layer.getLatLngs().flat(Infinity);
+          for (var i = 0; i < flat.length; i++) {
+            var ll = flat[i];
+            if (!ll || typeof ll.lat !== "number" || typeof ll.lng !== "number") continue;
+            var dx = (ll.lng - lon0) * kx;
+            var dy = (ll.lat - lat0) * ky;
+            var dist = Math.hypot(dx, dy);
+            if (dist > 2 && dist <= maxR) {
+              nearVerts.push({ lat: ll.lat, lon: ll.lng, angle: Math.atan2(dy, dx), dist: dist });
+            }
+          }
+        }
+      });
+    }
+
+    if (nearVerts.length >= 3) {
+      // Chia 16 sector góc quanh tâm thửa và lấy điểm gần nhất trong mỗi sector để tạo đa giác khép kín sạch, không cắt chéo
+      var sectors = [];
+      var NUM_SEC = 16;
+      for (var s = 0; s < NUM_SEC; s++) sectors.push(null);
+      for (var k = 0; k < nearVerts.length; k++) {
+        var nv = nearVerts[k];
+        var normAng = (nv.angle + Math.PI * 2) % (Math.PI * 2);
+        var sIdx = Math.min(NUM_SEC - 1, Math.floor((normAng / (Math.PI * 2)) * NUM_SEC));
+        if (!sectors[sIdx] || nv.dist < sectors[sIdx].dist) {
+          sectors[sIdx] = nv;
+        }
+      }
+      var polyPts = [];
+      for (var idx = 0; idx < NUM_SEC; idx++) {
+        if (sectors[idx]) polyPts.push([sectors[idx].lat, sectors[idx].lon]);
+      }
+      if (polyPts.length >= 3) return polyPts;
+    }
+
+    var halfSideM = area0 > 0 ? Math.max(18, Math.min(85, Math.sqrt(area0) * 0.55)) : 28;
+    var dLat = halfSideM / ky;
+    var dLon = halfSideM / kx;
+    return [
+      [lat0 - dLat, lon0 - dLon],
+      [lat0 - dLat, lon0 + dLon],
+      [lat0 + dLat, lon0 + dLon],
+      [lat0 + dLat, lon0 - dLon]
+    ];
+  }
+
+  function getFullSolidRingForParcel(p, latlng) {
+    if (!p) return null;
+    if (Array.isArray(p._tracedFullRing) && p._tracedFullRing.length >= 3) {
+      return p._tracedFullRing;
+    }
+    if (!p._autoPaintedPoly && Array.isArray(p.polygon) && p.polygon.length >= 3) {
+      p._tracedFullRing = p.polygon;
+      return p.polygon;
+    }
+    var fb = buildFallbackRingFromNearbySegments(p, latlng);
+    if (fb && fb.length >= 3) {
+      p._tracedFullRing = fb;
+      p.polygon = fb;
+      delete p._autoPaintedPoly;
+      if (typeof runtimePolygonMap !== "undefined" && runtimePolygonMap) {
+        runtimePolygonMap.set(p.MaHoSo, fb);
+      }
+      if (typeof runtimeBoundsMap !== "undefined" && runtimeBoundsMap && typeof computeQuickBounds === "function") {
+        runtimeBoundsMap.set(p.MaHoSo, computeQuickBounds(fb));
+      }
+    }
+    return fb;
+  }
+
+  function paintAllSolid100Parcels() {
+    var m = getMapRef();
+    if (!m || !window.L) return;
+
+    if (!window.__pdSolid100Layer) {
+      window.__pdSolid100Layer = L.layerGroup().addTo(m);
+    }
+    var layer = window.__pdSolid100Layer;
+    layer.clearLayers();
+
+    var list = getParcelsRef();
+    var selCode = (typeof selectedMaHoSo !== "undefined" && selectedMaHoSo) ? String(selectedMaHoSo).trim() : "";
+
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      if (!p) continue;
+      var isActiveOrSelected = hasAnyStatus(p) || (selCode && String(p.MaHoSo).trim() === selCode);
+      if (!isActiveOrSelected) continue;
+
+      var ring = getFullSolidRingForParcel(p, p._centerLatLng || p._labelLatLng || null);
+      if (!Array.isArray(ring) || ring.length < 3) continue;
+
+      var col = resolveColor(p);
+      var poly = L.polygon(ring, {
+        renderer: typeof canvasRenderer !== "undefined" ? canvasRenderer : undefined,
+        interactive: false,
+        color: col,
+        weight: 2.5,
+        fillColor: col,
+        fillOpacity: SOLID_OPACITY,
+        opacity: 1,
+        className: "pd-solid-100-path"
+      }).addTo(layer);
+
+      if (poly._path && poly._path.style) {
+        poly._path.style.fillOpacity = "1";
+        poly._path.style.opacity = "1";
+      }
+    }
+  }
+
+  // Ghi đè getParcelStrokeAndFill để độ đậm màu tô luôn là 100% (1.0)
+  var _prevStyle = window.getParcelStrokeAndFill;
+  window.getParcelStrokeAndFill = function (p, isSel) {
+    var base = typeof _prevStyle === "function"
+      ? _prevStyle.apply(this, arguments)
+      : { strokeColor: "#38bdf8", weight: 2, fillColor: "#10b981", fillOpacity: SOLID_OPACITY };
+    if (!p) return base;
+    var hasFlag = hasAnyStatus(p) || Boolean(p._customFillColor);
+    var fillMode = (typeof gisStyle !== "undefined" && gisStyle && gisStyle.fillMode) ? gisStyle.fillMode : "status";
+    var col = resolveColor(p);
+    var op = (fillMode === "none") ? 0 : ((hasFlag || isSel || fillMode === "custom") ? SOLID_OPACITY : 0);
+
+    return Object.assign({}, base, {
+      strokeColor: isSel ? "#ffffff" : col,
+      fillColor: col,
+      fillOpacity: op,
+      opacity: 1
+    });
+  };
+
+  window.repaintAllPaintedParcelsStably = paintAllSolid100Parcels;
+  window.renderOuterParcelFillsOnly = paintAllSolid100Parcels;
+
+  var _origOpenPopup = window.openParcelMapPopup;
+  if (typeof _origOpenPopup === "function") {
+    window.openParcelMapPopup = function (p, latlng) {
+      if (p && latlng) {
+        var ll = Array.isArray(latlng) ? [Number(latlng[0]), Number(latlng[1])] : [Number(latlng.lat), Number(latlng.lng)];
+        if (!isNaN(ll[0]) && !isNaN(ll[1])) {
+          p._centerLatLng = ll;
+          getFullSolidRingForParcel(p, ll);
+        }
+      }
+      var r = _origOpenPopup.apply(this, arguments);
+      paintAllSolid100Parcels();
+      return r;
+    };
+  }
+
+  var _origToggleFlag = window.toggleParcelFlag;
+  if (typeof _origToggleFlag === "function") {
+    window.toggleParcelFlag = function (maHoSo, field) {
+      var list = getParcelsRef();
+      var p = list.find(function (x) { return x && String(x.MaHoSo).trim() === String(maHoSo).trim(); });
+      if (p && p._centerLatLng) {
+        getFullSolidRingForParcel(p, p._centerLatLng);
+      }
+      var r = _origToggleFlag.apply(this, arguments);
+      paintAllSolid100Parcels();
+      if (typeof scheduleMapRender === "function") scheduleMapRender();
+      return r;
+    };
+  }
+
+  var _origRenderMap = window.renderMapAll;
+  if (typeof _origRenderMap === "function") {
+    window.renderMapAll = function () {
+      var r = _origRenderMap.apply(this, arguments);
+      paintAllSolid100Parcels();
+      return r;
+    };
+  }
+
+  window.addEventListener("DOMContentLoaded", function () {
+    setTimeout(paintAllSolid100Parcels, 350);
+    setTimeout(paintAllSolid100Parcels, 900);
+  });
+})();
+</script>
+
 </body>
 </html>
