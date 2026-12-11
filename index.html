@@ -251,9 +251,76 @@
       .right-panel { top: 165px; width: 320px; }
       .layer-bar { right: 340px; }
     }
+    /* ===== Điện thoại (màn hình <= 768px): bố cục dọc, không che bản đồ ===== */
+    #btnPanelToggle { display: none; }
+    @media (max-width: 768px) {
+      .top-menu-wrap { top: 8px; right: 8px; }
+      .dropdown-menu { top: 40px; right: 0; width: min(270px, 92vw); max-height: 70vh; overflow-y: auto; }
+      .kpi-bar {
+        top: 48px; left: 8px; right: 8px;
+        grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 150px;
+        overflow-x: auto; pointer-events: auto; gap: 6px; padding-bottom: 4px;
+      }
+      .kpi-card { padding: 6px 9px; }
+      .kpi-val { font-size: 14px; }
+      .left-rail { top: 118px; left: 8px; right: auto; flex-direction: column; padding: 4px; gap: 4px; }
+      .rail-btn { width: 30px; height: 30px; font-size: 13px; }
+      .layer-bar { top: 118px; left: 50px; right: 8px; bottom: auto; flex-wrap: wrap; row-gap: 6px; }
+      .right-panel {
+        top: auto; left: 0; right: 0; bottom: 0; width: auto;
+        height: 52vh; border-radius: 14px 14px 0 0;
+        transition: transform .25s ease;
+      }
+      body.panel-collapsed .right-panel { transform: translateY(calc(100% + 24px)); pointer-events: none; }
+      .btn-toggle-layerbar { left: 8px; bottom: calc(52vh + 8px); }
+      body.panel-collapsed .btn-toggle-layerbar { bottom: 8px; }
+      #btnPanelToggle {
+        display: block; position: fixed; right: 8px; bottom: calc(52vh + 8px); z-index: 615;
+        background: #0f172a; color: #fff; border: none; border-radius: 10px;
+        padding: 8px 12px; font-size: 12.5px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.3);
+      }
+      body.panel-collapsed #btnPanelToggle { bottom: 8px; }
+      .leaflet-bottom.leaflet-right { bottom: calc(52vh + 4px); }
+      .parcel-popup { top: 118px; left: 50px; right: 8px; width: auto; max-height: 56vh; overflow-y: auto; }
+      .modal-box { max-width: 100%; }
+      .right-panel, .layer-bar, .kpi-card { backdrop-filter: none; }
+    }
+    @media (max-width: 768px) {
+      .modal-body .form-row { display: flex !important; flex-direction: column; gap: 10px; }
+      .modal-body .form-group { min-width: 0; width: 100%; }
+      .modal-body input[type="file"] { width: 100%; max-width: 100%; box-sizing: border-box; }
+    }
+
+    /* ===== Chỉnh hiển thị cho điện thoại (không thay đổi chức năng) ===== */
+    @media (max-width: 768px) {
+      html, body { overflow-x: hidden; }
+      .modal-backdrop { padding: 12px; overflow-x: hidden; }
+      .modal-box {
+        width: calc(100vw - 24px); max-width: calc(100vw - 24px);
+        max-height: 88vh; box-sizing: border-box;
+      }
+      .modal-head, .modal-body, .modal-foot { box-sizing: border-box; }
+      .modal-body .form-row { display: flex !important; flex-direction: column; gap: 10px; }
+      .modal-body .form-group { width: 100%; min-width: 0; box-sizing: border-box; }
+      .modal-body input[type="text"],
+      .modal-body input[type="number"],
+      .modal-body select { width: 100%; max-width: 100%; box-sizing: border-box; min-height: 42px; font-size: 16px; }
+      .modal-body input[type="file"] {
+        width: 100%; max-width: 100%; box-sizing: border-box;
+        min-height: 46px; font-size: 14px; padding: 8px 4px; border: 1px dashed #93c5fd; border-radius: 10px;
+        background: #f8fafc;
+      }
+      .modal-body input[type="file"]::file-selector-button {
+        padding: 8px 14px; margin-right: 10px; border: none; border-radius: 8px;
+        background: #1d4ed8; color: #fff; font-weight: 700; font-size: 14px; cursor: pointer;
+      }
+      .modal-foot button { min-height: 42px; }
+      .adv-box { width: 100%; box-sizing: border-box; }
+    }
   </style>
 </head>
 <body>
+  <button id="btnPanelToggle" onclick="togglePanelPhone()">📋 Ẩn/Hiện danh sách</button>
   <div id="map"></div>
 
   <!-- Top KPI Bar (Hình 3) -->
@@ -433,7 +500,8 @@
           </div>
           <div class="form-group">
             <label>Chọn tệp bản đồ (.kmz, .kml, .dxf)</label>
-            <input type="file" id="impMapFile" accept=".kmz,.kml,.dxf" />
+            <input type="file" id="impMapFile" accept="*/*" onchange="showMapFileInfo(this)" />
+            <div id="impMapFileInfo" style="font-size:12.5px;color:#475569;margin-top:6px;font-weight:600;">Chưa chọn file</div>
           </div>
         </div>
         <details class="adv-box">
@@ -762,6 +830,17 @@
         maxNativeZoom: 18, maxZoom: 21, attribution: "© Esri Satellite"
       });
       sat.addTo(map);
+      // Nếu vệ tinh không tải được ảnh nào, tự chuyển sang bản đồ đường phố
+      let satOk = 0, satErr = 0;
+      sat.on("tileload", () => { satOk++; });
+      sat.on("tileerror", () => {
+        satErr++;
+        if (satErr === 12 && satOk === 0) {
+          map.removeLayer(sat);
+          osm.addTo(map);
+          showToast("⚠️ Không tải được ảnh vệ tinh, đã chuyển sang bản đồ đường phố.");
+        }
+      });
       L.control.layers({ "Vệ tinh Esri": sat, "Bản đồ đường phố": osm }, null, { position: "bottomright" }).addTo(map);
 
       canvasRenderer = L.canvas({ padding: 0.35 });
@@ -1171,6 +1250,37 @@
       });
     }
 
+    // ===== Thư viện đọc file (dự phòng nguồn CDN khác nếu nguồn đầu không tải được) =====
+    const LIB_URLS = {
+      JSZip: [
+        "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js",
+        "https://unpkg.com/jszip@3.10.1/dist/jszip.min.js",
+        "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"
+      ],
+      XLSX: [
+        "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js",
+        "https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js",
+        "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"
+      ]
+    };
+
+    async function ensureLib(globalName, urls) {
+      if (window[globalName]) return true;
+      for (const url of urls) {
+        try {
+          await new Promise((resolve, reject) => {
+            const s = document.createElement("script");
+            s.src = url;
+            s.onload = resolve;
+            s.onerror = reject;
+            document.head.appendChild(s);
+          });
+          if (window[globalName]) return true;
+        } catch (e) { /* thử nguồn tiếp theo */ }
+      }
+      return !!window[globalName];
+    }
+
     async function processMapImport() {
       const project = document.getElementById("impMapProject").value.trim();
       const workItem = document.getElementById("impMapWorkItem").value.trim();
@@ -1185,7 +1295,17 @@
       }
 
       const file = fileInput.files[0];
-      const ext = file.name.split(".").pop().toLowerCase();
+      // Nhận diện theo đuôi file; nếu đuôi không rõ (tên bị đổi khi chọn từ điện thoại) thì đoán theo nội dung
+      let ext = file.name.includes(".") ? file.name.split(".").pop().toLowerCase() : "";
+      if (!["kmz", "kml", "dxf"].includes(ext)) {
+        try {
+          const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+          const txt = new TextDecoder().decode(head);
+          if (head[0] === 0x50 && head[1] === 0x4B) ext = "kmz";
+          else if (txt.trimStart().startsWith("<")) ext = "kml";
+          else if (txt.includes("SECTION")) ext = "dxf";
+        } catch (e) { /* giữ nguyên đuôi */ }
+      }
       const customMer = parseFloat(document.getElementById("impCustomMeridian").value);
       const meridian = !isNaN(customMer) ? customMer : parseFloat(document.getElementById("impProvinceSelect").value);
       const dxfUnit = document.getElementById("impDxfUnit").value;
@@ -1196,13 +1316,20 @@
         lastImportStats = null;
         kmlLineBuffer = [];
         if (ext === "kmz") {
+          if (!(await ensureLib("JSZip", LIB_URLS.JSZip))) {
+            throw new Error("Không tải được thư viện đọc KMZ. Kiểm tra kết nối mạng rồi thử lại.");
+          }
           const zip = await JSZip.loadAsync(file);
-          const kmlFiles = Object.keys(zip.files).filter(n => n.toLowerCase().endsWith(".kml"));
+          const kmlFiles = Object.keys(zip.files).filter(n => n.toLowerCase().endsWith(".kml") && !zip.files[n].dir);
+          if (kmlFiles.length === 0) {
+            throw new Error("File KMZ này không chứa file .kml bên trong. Hãy xuất lại từ Google Earth hoặc phần mềm GIS.");
+          }
           for (const kName of kmlFiles) {
             const kmlText = await zip.files[kName].async("string");
             importedLayers.push(...parseKmlToLayers(kmlText, file.name, project, workItem));
           }
-          await loadKmzIcons(zip, file.name, importedLayers);
+          // Icon chỉ nạp khi bật (đang tắt vì chữ trong ảnh có lỗi định dạng); tránh nạp hàng nghìn ảnh làm chậm điện thoại
+          if (USE_KMZ_ICONS) await loadKmzIcons(zip, file.name, importedLayers);
         } else if (ext === "kml") {
           const kmlText = await file.text();
           importedLayers.push(...parseKmlToLayers(kmlText, file.name, project, workItem));
@@ -1217,7 +1344,7 @@
           kmlLineBuffer = [];
         }
         if (importedLayers.length === 0) {
-          showToast("⚠️ Không tìm thấy vùng thửa hợp lệ trong tệp!");
+          showToast((ext === "kmz" || ext === "kml") ? "⚠️ Không tìm thấy thửa, đường ranh hay điểm hợp lệ trong file KMZ/KML này." : "⚠️ Không tìm thấy vùng thửa hợp lệ trong tệp!");
           return;
         }
 
@@ -1993,1247 +2120,4 @@
       const polylines = [];
       let openPoly = null;
       entities.forEach(ent => {
-        if (ent.type === "LWPOLYLINE") {
-          polylines.push({ layer: ent.layer, pts: ent.pts, closed: (ent.flags & 1) === 1 });
-        } else if (ent.type === "POLYLINE") {
-          openPoly = { layer: ent.layer, pts: [], closed: (ent.flags & 1) === 1 };
-        } else if (ent.type === "VERTEX" && openPoly) {
-          if (ent.x !== null && !isNaN(ent.x) && ent.y !== null && !isNaN(ent.y)) {
-            openPoly.pts.push([ent.x, ent.y, ent.bulge || 0]);
-          }
-        } else if (ent.type === "SEQEND" && openPoly) {
-          polylines.push(openPoly);
-          openPoly = null;
-        }
-      });
-      if (openPoly) polylines.push(openPoly);
-      if (!lastImportStats) lastImportStats = { kind: "DXF", polylines: 0, parcels: 0 };
-      lastImportStats.polylines += polylines.length;
-
-      const layerGroups = new Map();
-      let parcelCounter = 1;
-
-      polylines.forEach(pl => {
-        if (pl.pts.length < 3) return;
-        const planar = expandBulgePolyline(pl.pts, pl.closed);
-        // Bỏ điểm lặp cuối trùng điểm đầu
-        if (planar.length > 1) {
-          const f = planar[0], l = planar[planar.length - 1];
-          if (Math.abs(f[0] - l[0]) < 1e-6 && Math.abs(f[1] - l[1]) < 1e-6) planar.pop();
-        }
-        if (planar.length < 3) return;
-
-        const ring = planar.map(pt => {
-          let eVal = swapXY ? pt[1] : pt[0];
-          let nVal = swapXY ? pt[0] : pt[1];
-          // Tự động nhận diện mm sang m nếu tọa độ quá lớn
-          if (dxfUnit === "MM" || (dxfUnit === "AUTO" && (Math.abs(eVal) > 10000000 || Math.abs(nVal) > 20000000))) {
-            eVal /= 1000;
-            nVal /= 1000;
-          }
-          // Heuristic: X Bắc (~900.000 trở lên) đặt trước Y Đông thì đảo lại
-          if (!swapXY && eVal > 900000 && nVal < 900000) {
-            const tmp = eVal; eVal = nVal; nVal = tmp;
-          }
-          return vn2000ToWgs84(eVal, nVal, meridian);
-        });
-
-        const lName = `${fileName.replace(/\.dxf$/i, "")} - ${pl.layer}`;
-        if (!layerGroups.has(lName)) {
-          layerGroups.set(lName, {
-            layer: {
-              id: "L_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
-              name: lName,
-              project,
-              workItem,
-              visible: true,
-              opacity: appState.settings.fillOpacity,
-              sourceType: "DXF"
-            },
-            parcels: []
-          });
-        }
-        const bucket = layerGroups.get(lName);
-        bucket.parcels.push({
-          id: "P_" + Date.now() + "_" + parcelCounter + "_" + Math.random().toString(36).slice(2, 6),
-          layerId: bucket.layer.id,
-          project,
-          workItem,
-          sheetNo: "",
-          parcelNo: String(parcelCounter++),
-          landType: "",
-          area: computeGeodesicArea(ring),
-          owner: "",
-          address: "",
-          phone: "",
-          landStatus: "",
-          stage: "NONE",
-          money: 0,
-          paid: false,
-          rings: [ring],
-          centroid: computeInteriorPoint([ring])
-        });
-      });
-
-      return Array.from(layerGroups.values());
-    }
-
-    // Chuyển đổi VN-2000 (WGS84 Ellipsoid + k0=0.9999 + False Easting 500000 + công thức ngược TM, k0 = 0.9999)
-    function vn2000ToWgs84(easting, northing, centralMeridianDeg) {
-      const a = 6378137.0;
-      const f = 1 / 298.257223563;
-      const e2 = 2 * f - f * f;
-      const ePrime2 = e2 / (1 - e2);
-      const k0 = 0.9999;
-      const x = easting - 500000.0;
-      const y = northing;
-
-      const M = y / k0;
-      const mu = M / (a * (1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * Math.pow(e2, 3) / 256));
-      const e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
-
-      const phi1 = mu
-        + (3 * e1 / 2 - 27 * Math.pow(e1, 3) / 32) * Math.sin(2 * mu)
-        + (21 * e1 * e1 / 16 - 55 * Math.pow(e1, 4) / 32) * Math.sin(4 * mu)
-        + (151 * Math.pow(e1, 3) / 96) * Math.sin(6 * mu)
-        + (1097 * Math.pow(e1, 4) / 512) * Math.sin(8 * mu);
-
-      const sinPhi1 = Math.sin(phi1);
-      const cosPhi1 = Math.cos(phi1);
-      const tanPhi1 = Math.tan(phi1);
-
-      const N1 = a / Math.sqrt(1 - e2 * sinPhi1 * sinPhi1);
-      const T1 = tanPhi1 * tanPhi1;
-      const C1 = ePrime2 * cosPhi1 * cosPhi1;
-      const R1 = a * (1 - e2) / Math.pow(1 - e2 * sinPhi1 * sinPhi1, 1.5);
-      const D = x / (N1 * k0);
-
-      const latRad = phi1 - (N1 * tanPhi1 / R1) * (
-        (D * D) / 2
-        - (5 + 3 * T1 + 10 * C1 - 4 * C1 * C1 - 9 * ePrime2) * Math.pow(D, 4) / 24
-        + (61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * ePrime2 - 3 * C1 * C1) * Math.pow(D, 6) / 720
-      );
-
-      const lon0Rad = (centralMeridianDeg * Math.PI) / 180;
-      const lonRad = lon0Rad + (
-        D
-        - (1 + 2 * T1 + C1) * Math.pow(D, 3) / 6
-        + (5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * ePrime2 + 24 * T1 * T1) * Math.pow(D, 5) / 120
-      ) / cosPhi1;
-
-      // Hiệu chỉnh xấp xỉ bằng hằng số DATUM_SHIFT (KHÔNG phải phép biến đổi Helmert 7 tham số).
-      // Sai số phụ thuộc vị trí; cần kiểm chứng bằng điểm khống chế trước khi dùng cho hồ sơ.
-      const lat = (latRad * 180) / Math.PI + DATUM_SHIFT.lat;
-      const lon = (lonRad * 180) / Math.PI + DATUM_SHIFT.lon;
-      return [lat, lon];
-    }
-
-    // =========================================================================
-    // 7. NẠP EXCEL HỘ ĐỀN BÙ & XUẤT EXCEL THỐNG KÊ TÌNH TRẠNG THỬA ĐẤT
-    // =========================================================================
-    const EXCEL_FIELDS = [
-      { key: "sheetNo", label: "Số tờ", aliases: ["soto", "to", "shbando"] },
-      { key: "parcelNo", label: "Số thửa (*)", aliases: ["sothua", "thua", "shthua"] },
-      { key: "landType", label: "Loại đất (*)", aliases: ["loaidat", "mdsd", "mucdich"] },
-      { key: "area", label: "Diện tích tổng (*)", aliases: ["dientichtong", "dientich"] },
-      { key: "owner", label: "Tên chủ hộ (*)", aliases: ["tenchuho", "chuho", "hoten", "chusu"] },
-      { key: "address", label: "Địa chỉ (*)", aliases: ["diachi", "thon", "xa", "phuong"] },
-      { key: "phone", label: "Điện thoại (*)", aliases: ["dienthoai", "sdt", "sodienthoai"] },
-      { key: "landStatus", label: "Tình trạng đất", aliases: ["tinhtrangdat", "tinhtrang", "trangthai"] },
-      { key: "money", label: "Số tiền bồi thường", aliases: ["sotien", "tienboithuong", "giatri", "tongtien"] }
-    ];
-
-    function previewExcelColumns(input) {
-      if (!input.files || !input.files[0]) return;
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const wb = XLSX.read(e.target.result, { type: "array" });
-        const ws = wb.Sheets[wb.SheetNames[0]];
-        parsedExcelRows = XLSX.utils.sheet_to_json(ws, { defval: "" });
-        if (!parsedExcelRows.length) {
-          showToast("⚠️ File Excel không có dữ liệu!");
-          return;
-        }
-        const headers = Object.keys(parsedExcelRows[0]);
-        const grid = document.getElementById("excelMappingGrid");
-        grid.innerHTML = "";
-
-        EXCEL_FIELDS.forEach(f => {
-          const matched = headers.find(h => f.aliases.includes(normalizeKey(h))) || "";
-          const div = document.createElement("div");
-          div.className = "form-group";
-          div.innerHTML = `
-            <label>${f.label}</label>
-            <select data-mapkey="${f.key}">
-              <option value="">-- Không chọn --</option>
-              ${headers.map(h => `<option value="${escapeHtml(h)}" ${h === matched ? "selected" : ""}>${escapeHtml(h)}</option>`).join("")}
-            </select>
-          `;
-          grid.appendChild(div);
-        });
-        document.getElementById("excelMappingArea").style.display = "block";
-      };
-      reader.readAsArrayBuffer(input.files[0]);
-    }
-
-    function processExcelImport() {
-      const project = document.getElementById("impXlsProject").value.trim();
-      const workItem = document.getElementById("impXlsWorkItem").value.trim();
-      if (!project || !workItem) {
-        showToast("⚠️ Vui lòng nhập Tên dự án và Hạng mục!");
-        return;
-      }
-      if (!parsedExcelRows.length) {
-        showToast("⚠️ Vui lòng chọn file Excel có dữ liệu!");
-        return;
-      }
-
-      const colMap = {};
-      document.querySelectorAll("#excelMappingGrid select").forEach(sel => {
-        colMap[sel.dataset.mapkey] = sel.value;
-      });
-
-      let updatedCount = 0;
-      let addedCount = 0;
-      let skippedCount = 0;
-      let excelOnlyLayer = null;
-      const stamp = Date.now();
-
-      parsedExcelRows.forEach((row, idx) => {
-        const cell = key => (colMap[key] ? row[colMap[key]] : "");
-        const parcelNo = String(cell("parcelNo")).trim();
-        const sheetNo = String(cell("sheetNo")).trim();
-        const owner = String(cell("owner")).trim();
-        if (!parcelNo && !owner) {
-          skippedCount++;
-          return;
-        }
-        const landType = String(cell("landType")).trim();
-        const address = String(cell("address")).trim();
-        const phone = String(cell("phone")).trim();
-        const landStatus = String(cell("landStatus")).trim();
-        // parseVnNumber xử lý đúng "1.450,5", "680.000.000", "1,450.5"
-        const area = parseVnNumber(cell("area"));
-        const money = parseVnNumber(cell("money"));
-
-        // Chỉ ghép với thửa thuộc ĐÚNG Dự án + Hạng mục đang nạp
-        const target = parcelNo ? appState.parcels.find(p =>
-          isPolygonFeature(p) && p.project === project && p.workItem === workItem &&
-          String(p.parcelNo).trim() === parcelNo &&
-          (!sheetNo || !p.sheetNo || String(p.sheetNo).trim() === sheetNo)
-        ) : null;
-
-        if (target) {
-          // Chỉ cập nhật ô có giá trị mới; không đổi project/workItem của thửa
-          if (sheetNo) target.sheetNo = sheetNo;
-          if (landType) target.landType = landType;
-          if (area > 0) target.area = area;
-          if (owner) target.owner = owner;
-          if (address) target.address = address;
-          if (phone) target.phone = phone;
-          if (landStatus) target.landStatus = landStatus;
-          if (money > 0) target.money = money;
-          updatedCount++;
-        } else {
-          if (!excelOnlyLayer) {
-            excelOnlyLayer = {
-              id: "L_XLS_" + stamp,
-              name: `Danh sách Excel - ${workItem}`,
-              project,
-              workItem,
-              visible: true,
-              opacity: appState.settings.fillOpacity,
-              sourceType: "EXCEL"
-            };
-            appState.layers.push(excelOnlyLayer);
-          }
-          appState.parcels.push({
-            id: "P_XLS_" + stamp + "_" + idx,
-            layerId: excelOnlyLayer.id,
-            project,
-            workItem,
-            sheetNo,
-            parcelNo: parcelNo || String(idx + 1),
-            landType,
-            area,
-            owner,
-            address,
-            phone,
-            landStatus,
-            stage: "NONE",
-            money,
-            paid: false,
-            rings: [],
-            centroid: null
-          });
-          addedCount++;
-        }
-      });
-
-      parsedExcelRows = [];
-      document.getElementById("impExcelFile").value = "";
-      document.getElementById("excelMappingArea").style.display = "none";
-      saveStateToStorage();
-      closeModal("modalImportExcel");
-      refreshAllUI(true);
-      const skipNote = skippedCount ? `, bỏ qua ${skippedCount} dòng trống` : "";
-      showToast(`✅ Ghép ${updatedCount} thửa lên bản đồ, thêm ${addedCount} hộ mới${skipNote}.`);
-    }
-
-    function exportExcelSummary() {
-      const list = getFilteredParcels().filter(p => !isDemoParcel(p) && isPolygonFeature(p));
-      if (!list.length) {
-        showToast("⚠️ Không có dữ liệu thửa đất để xuất Excel!");
-        return;
-      }
-
-      const rows = list.map((p, idx) => ({
-        "STT": idx + 1,
-        "Tên dự án": p.project || "",
-        "Hạng mục": p.workItem || "",
-        "Số tờ": p.sheetNo || "",
-        "Số thửa": p.parcelNo || "",
-        "Loại đất": p.landType || "",
-        "Diện tích tổng (m2)": Number(p.area || 0),
-        "Tên chủ hộ": p.owner || "",
-        "Điện thoại": p.phone || "",
-        "Địa chỉ": p.address || "",
-        "Tình trạng đất": p.landStatus || "",
-        "Tiến độ GPMB": STAGE_META[p.stage]?.label || "Chưa kiểm kê",
-        "Trạng thái nhận tiền": p.paid ? "Đã nhận tiền" : "Chưa nhận tiền",
-        "Số tiền bồi thường (VNĐ)": Number(p.money || 0)
-      }));
-
-      const ws = XLSX.utils.json_to_sheet(rows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "ThongKe_GPMB");
-      XLSX.writeFile(wb, `PD_GPMB_ThongKe_${new Date().toISOString().slice(0, 10)}.xlsx`);
-      showToast("📥 Đã xuất file Excel thống kê tình trạng thửa đất!");
-    }
-
-    // =========================================================================
-    // 8. XÓA LỚP THEO CÔNG TRÌNH (DỰ ÁN / HẠNG MỤC) VÀ THEO TÊN LỚP
-    // =========================================================================
-    function openLayerDeleteModal() {
-      closeMainMenu();
-      const scopeSel = document.getElementById("delProjectScopeSelect");
-      const scopes = Array.from(new Set(appState.layers.map(l => `${l.project}|||${l.workItem}`)));
-      scopeSel.innerHTML = scopes.length
-        ? scopes.map(s => {
-            const [pr, wi] = s.split("|||");
-            return `<option value="${escapeHtml(s)}">${escapeHtml(pr)} — ${escapeHtml(wi)}</option>`;
-          }).join("")
-        : `<option value="">(Chưa có công trình nào)</option>`;
-
-      const listEl = document.getElementById("layerDeleteList");
-      listEl.innerHTML = appState.layers.length
-        ? appState.layers.map(l => {
-            const count = appState.parcels.filter(p => p.layerId === l.id).length;
-            return `
-              <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 9px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
-                <div>
-                  <div style="font-weight:800;font-size:12.5px;">${escapeHtml(l.name)} (${count} thửa)</div>
-                  <div style="font-size:11px;color:#475569;">Dự án: ${escapeHtml(l.project)} | Hạng mục: ${escapeHtml(l.workItem)}</div>
-                </div>
-                <button class="btn-del-layer" onclick="deleteLayerById('${l.id}')">🗑️ Xóa lớp</button>
-              </div>
-            `;
-          }).join("")
-        : `<div style="font-size:12px;color:#64748b;">Chưa có lớp dữ liệu nào được nạp.</div>`;
-
-      document.getElementById("modalLayerDelete").classList.add("open");
-    }
-
-    function deleteCurrentOrOpenModal() {
-      if (appState.activeLayerId && appState.activeLayerId !== "ALL") {
-        const layer = appState.layers.find(l => l.id === appState.activeLayerId);
-        if (layer && confirm(`Xóa lớp "${layer.name}" (${layer.project} - ${layer.workItem})?`)) {
-          deleteLayerById(layer.id);
-          return;
-        }
-      }
-      openLayerDeleteModal();
-    }
-
-    function deleteLayerById(layerId) {
-      const removedLayer = appState.layers.find(l => l.id === layerId);
-      if (!removedLayer) return;
-
-      const removedParcelIds = new Set(appState.parcels.filter(p => p.layerId === layerId).map(p => p.id));
-      appState.layers = appState.layers.filter(l => l.id !== layerId);
-      appState.parcels = appState.parcels.filter(p => p.layerId !== layerId);
-
-      if (appState.selectedParcelId && removedParcelIds.has(appState.selectedParcelId)) {
-        appState.selectedParcelId = null;
-        document.getElementById("parcelPopup").classList.remove("open");
-      }
-      if (appState.activeLayerId === layerId) {
-        appState.activeLayerId = "ALL";
-      }
-      const scopeStillExists = appState.layers.some(l => `${l.project}|||${l.workItem}` === appState.filterProjectScope);
-      if (!scopeStillExists) appState.filterProjectScope = "ALL";
-
-      saveStateToStorage();
-      refreshAllUI(true);
-      if (document.getElementById("modalLayerDelete").classList.contains("open")) {
-        openLayerDeleteModal();
-      }
-      showToast(`🗑️ Đã xóa lớp "${removedLayer.name}" và dọn sạch thửa liên quan!`);
-    }
-
-    function deleteByProjectScope() {
-      const val = document.getElementById("delProjectScopeSelect").value;
-      if (!val) return;
-      const [project, workItem] = val.split("|||");
-      if (!confirm(`Xóa toàn bộ lớp và dữ liệu thuộc Dự án "${project}" - Hạng mục "${workItem}"?`)) return;
-
-      const targetLayerIds = new Set(
-        appState.layers.filter(l => l.project === project && l.workItem === workItem).map(l => l.id)
-      );
-      const removedParcelIds = new Set(
-        appState.parcels.filter(p => targetLayerIds.has(p.layerId) || (p.project === project && p.workItem === workItem)).map(p => p.id)
-      );
-
-      appState.layers = appState.layers.filter(l => !targetLayerIds.has(l.id));
-      appState.parcels = appState.parcels.filter(p => !removedParcelIds.has(p.id));
-
-      if (appState.selectedParcelId && removedParcelIds.has(appState.selectedParcelId)) {
-        appState.selectedParcelId = null;
-        document.getElementById("parcelPopup").classList.remove("open");
-      }
-      appState.activeLayerId = "ALL";
-      appState.filterProjectScope = "ALL";
-
-      saveStateToStorage();
-      refreshAllUI(true);
-      openLayerDeleteModal();
-      showToast(`🗑️ Đã xóa toàn bộ dữ liệu công trình "${project} - ${workItem}"!`);
-    }
-
-    // =========================================================================
-    // 9. THANH QUẢN LÝ LỚP NGANG (HÌNH 6) & BÁNH RĂNG CÀI ĐẶT HIỂN THỊ (HÌNH 7)
-    // =========================================================================
-    function toggleLayerBar() {
-      document.getElementById("layerBar").classList.toggle("hidden");
-    }
-
-    function onSelectLayerBarItem() {
-      appState.activeLayerId = document.getElementById("activeLayerSelect").value;
-      const layer = appState.layers.find(l => l.id === appState.activeLayerId);
-      document.getElementById("chkLayerVisible").checked = layer ? layer.visible : true;
-      const op = layer ? layer.opacity : appState.settings.fillOpacity;
-      document.getElementById("rngLayerOpacity").value = op;
-      document.getElementById("lblOpacityVal").textContent = op + "%";
-    }
-
-    function toggleActiveLayerVisible() {
-      const vis = document.getElementById("chkLayerVisible").checked;
-      if (appState.activeLayerId === "ALL") {
-        appState.layers.forEach(l => l.visible = vis);
-      } else {
-        const layer = appState.layers.find(l => l.id === appState.activeLayerId);
-        if (layer) layer.visible = vis;
-      }
-      // Nếu thửa đang chọn thuộc lớp vừa bị ẩn thì đóng cửa sổ thao tác
-      if (appState.selectedParcelId) {
-        const sel = appState.parcels.find(p => p.id === appState.selectedParcelId);
-        const selLayer = sel && appState.layers.find(l => l.id === sel.layerId);
-        if (selLayer && !selLayer.visible) {
-          appState.selectedParcelId = null;
-          document.getElementById("parcelPopup").classList.remove("open");
-        }
-      }
-      saveStateToStorage();
-      rebuildMapPolygons();
-      renderParcelList();
-    }
-
-    function toggleShowTicks() {
-      appState.settings.showTicks = document.getElementById("chkShowTicks").checked;
-      saveStateToStorage();
-      renderOverlayCanvas();
-    }
-
-    function adjustTickSize(delta) {
-      appState.settings.tickSize = Math.min(32, Math.max(5, appState.settings.tickSize + delta));
-      document.getElementById("lblTickSize").textContent = appState.settings.tickSize + "px";
-      saveStateToStorage();
-      renderOverlayCanvas();
-    }
-
-    function toggleShowLabels() {
-      appState.settings.showLabels = document.getElementById("chkShowLabels").checked;
-      saveStateToStorage();
-      renderOverlayCanvas();
-    }
-
-    function adjustLabelFontSize(delta) {
-      appState.settings.labelFontSize = Math.min(24, Math.max(8, appState.settings.labelFontSize + delta));
-      document.getElementById("lblFontSize").textContent = appState.settings.labelFontSize + "px";
-      saveStateToStorage();
-      renderOverlayCanvas();
-    }
-
-    // Gom nhiều thao tác kéo thanh trượt thành một lần vẽ lại / lưu
-    let rebuildScheduled = false;
-    function scheduleRebuild() {
-      if (rebuildScheduled) return;
-      rebuildScheduled = true;
-      requestAnimationFrame(() => {
-        rebuildScheduled = false;
-        rebuildMapPolygons();
-      });
-    }
-
-    let saveTimer = null;
-    function scheduleSave() {
-      clearTimeout(saveTimer);
-      saveTimer = setTimeout(saveStateToStorage, 400);
-    }
-    window.addEventListener("beforeunload", () => {
-      if (saveTimer) {
-        clearTimeout(saveTimer);
-        saveStateToStorage();
-      }
-    });
-
-    function updateLayerOpacity(val) {
-      const num = Number(val);
-      document.getElementById("lblOpacityVal").textContent = num + "%";
-      if (appState.activeLayerId === "ALL") {
-        appState.settings.fillOpacity = num;
-        appState.layers.forEach(l => l.opacity = num);
-      } else {
-        const layer = appState.layers.find(l => l.id === appState.activeLayerId);
-        if (layer) layer.opacity = num;
-      }
-      scheduleSave();
-      scheduleRebuild();
-    }
-
-    let displaySnapshot = null;
-
-    function openDisplaySettingsModal() {
-      closeMainMenu();
-      const s = appState.settings;
-      displaySnapshot = { settings: { ...s }, opacities: appState.layers.map(l => [l.id, l.opacity]) };
-      document.getElementById("setFillOpacity").value = s.fillOpacity;
-      document.getElementById("setStrokeWidth").value = s.strokeWidth;
-      document.getElementById("setStrokeColor").value = s.strokeColor;
-      document.getElementById("setDefaultFill").value = s.defaultFill;
-      document.getElementById("setTickSize").value = s.tickSize;
-      document.getElementById("setLabelFontSize").value = s.labelFontSize;
-      document.getElementById("setLabelOffsetX").value = s.labelOffsetX;
-      document.getElementById("setShowDimEdges").checked = s.showDimEdges;
-      updateDisplayLabels();
-      document.getElementById("modalDisplaySettings").classList.add("open");
-    }
-
-    function updateDisplayLabels() {
-      document.getElementById("lblSetFillVal").textContent = document.getElementById("setFillOpacity").value + "%";
-      document.getElementById("lblSetStrokeVal").textContent = document.getElementById("setStrokeWidth").value + "px";
-    }
-
-    // Xem trước ngay khi kéo thanh trượt hoặc chọn màu (chưa lưu)
-    function previewDisplaySettings() {
-      updateDisplayLabels();
-      const fill = Math.min(100, Math.max(5, Number(document.getElementById("setFillOpacity").value || 42)));
-      appState.settings.fillOpacity = fill;
-      appState.layers.forEach(l => l.opacity = fill);
-      appState.settings.strokeWidth = Number(document.getElementById("setStrokeWidth").value || 1.5);
-      appState.settings.strokeColor = document.getElementById("setStrokeColor").value;
-      appState.settings.defaultFill = document.getElementById("setDefaultFill").value;
-      syncControlsFromSettings();
-      scheduleRebuild();
-    }
-
-    // Đóng mà không lưu: trả về cài đặt như trước khi mở
-    function cancelDisplaySettings() {
-      if (displaySnapshot) {
-        appState.settings = displaySnapshot.settings;
-        displaySnapshot.opacities.forEach(([id, op]) => {
-          const l = appState.layers.find(x => x.id === id);
-          if (l) l.opacity = op;
-        });
-        displaySnapshot = null;
-        syncControlsFromSettings();
-        rebuildMapPolygons();
-      }
-      closeModal("modalDisplaySettings");
-    }
-
-    function saveDisplaySettings() {
-      appState.settings.fillOpacity = Math.min(100, Math.max(5, Number(document.getElementById("setFillOpacity").value || 42)));
-      appState.settings.strokeWidth = Math.min(8, Math.max(1, Number(document.getElementById("setStrokeWidth").value || 1.5)));
-      appState.settings.strokeColor = document.getElementById("setStrokeColor").value;
-      appState.settings.defaultFill = document.getElementById("setDefaultFill").value;
-      appState.settings.tickSize = Math.min(32, Math.max(5, Number(document.getElementById("setTickSize").value || 13)));
-      appState.settings.labelFontSize = Math.min(24, Math.max(8, Number(document.getElementById("setLabelFontSize").value || 11)));
-      appState.settings.labelOffsetX = Math.min(80, Math.max(6, Number(document.getElementById("setLabelOffsetX").value || 14)));
-      appState.settings.showDimEdges = document.getElementById("setShowDimEdges").checked;
-      // Độ đậm nền áp dụng cho mọi lớp
-      appState.layers.forEach(l => l.opacity = appState.settings.fillOpacity);
-      displaySnapshot = null;
-
-      syncControlsFromSettings();
-      saveStateToStorage();
-      closeModal("modalDisplaySettings");
-      rebuildMapPolygons();
-      showToast("✅ Đã lưu cài đặt hiển thị!");
-    }
-
-    function resetDisplaySettings() {
-      appState.settings = { ...DEFAULT_SETTINGS };
-      appState.layers.forEach(l => l.opacity = appState.settings.fillOpacity);
-      syncControlsFromSettings();
-      saveStateToStorage();
-      closeModal("modalDisplaySettings");
-      rebuildMapPolygons();
-      showToast("🔄 Đã khôi phục cài đặt mặc định!");
-    }
-
-    function syncControlsFromSettings() {
-      const s = appState.settings;
-      document.getElementById("chkShowTicks").checked = s.showTicks;
-      document.getElementById("lblTickSize").textContent = s.tickSize + "px";
-      document.getElementById("chkShowLabels").checked = s.showLabels;
-      document.getElementById("lblFontSize").textContent = s.labelFontSize + "px";
-      document.getElementById("rngLayerOpacity").value = s.fillOpacity;
-      document.getElementById("lblOpacityVal").textContent = s.fillOpacity + "%";
-    }
-
-    // =========================================================================
-    // 10. DANH SÁCH HỘ BÊN PHẢI (PHÂN TRANG 30 THỬA/TRANG), KPI & CHỈNH SỬA THỬA
-    // =========================================================================
-    function getFilteredParcels() {
-      const q = appState.searchQuery.toLowerCase();
-      return appState.parcels.filter(p => {
-        if (appState.filterProjectScope !== "ALL") {
-          const scope = `${p.project}|||${p.workItem}`;
-          if (scope !== appState.filterProjectScope) return false;
-        }
-        if (appState.filterStage !== "ALL") {
-          if (appState.filterStage === "PAID" && !p.paid) return false;
-          else if (appState.filterStage === "UNPAID" && p.paid) return false;
-          else if (!["PAID", "UNPAID"].includes(appState.filterStage) && p.stage !== appState.filterStage) return false;
-        }
-        if (q) {
-          const hay = `${p.parcelNo} ${p.sheetNo} ${p.owner} ${p.landType} ${p.address} ${p.phone} ${p.project} ${p.workItem}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      });
-    }
-
-    function renderParcelList() {
-      const filtered = getFilteredParcels();
-      const totalPages = Math.max(1, Math.ceil(filtered.length / appState.pageSize));
-      if (appState.currentPage > totalPages) appState.currentPage = totalPages;
-
-      const start = (appState.currentPage - 1) * appState.pageSize;
-      const pageItems = filtered.slice(start, start + appState.pageSize);
-
-      document.getElementById("rpTotalBadge").textContent = `${filtered.length} thửa`;
-      document.getElementById("pageInfoText").textContent = `Trang ${appState.currentPage} / ${totalPages}`;
-
-      const container = document.getElementById("parcelListContainer");
-      if (!pageItems.length) {
-        container.innerHTML = `<div style="padding:20px;text-align:center;color:#64748b;font-size:12.5px;">Không có thửa đất nào phù hợp điều kiện lọc.</div>`;
-        return;
-      }
-
-      container.innerHTML = pageItems.map(p => {
-        const meta = STAGE_META[p.stage] || STAGE_META.NONE;
-        const isSel = p.id === appState.selectedParcelId;
-        return `
-          <div class="parcel-card ${isSel ? "selected" : ""}" data-pid="${p.id}" onclick="focusParcelFromList('${p.id}')">
-            <div class="pc-top">
-              <div>
-                <div class="pc-id">Tờ ${escapeHtml(p.sheetNo || "-")} • Thửa ${escapeHtml(p.parcelNo || "?")} • ${escapeHtml(p.landType || "Chưa rõ loại đất")}</div>
-                <div class="pc-owner">${escapeHtml(p.owner || "Chưa cập nhật chủ hộ")}</div>
-              </div>
-              <span class="pc-tag" style="background:${meta.color};">${meta.label}</span>
-            </div>
-            <div class="pc-meta">
-              <div>📐 DT: <strong>${formatNumber(p.area)} m²</strong> • 📞 ${escapeHtml(p.phone || "-")}</div>
-              <div>📍 ${escapeHtml(p.address || "-")}</div>
-              <div style="font-size:10.5px;color:#64748b;">🏗️ ${escapeHtml(p.project)} — ${escapeHtml(p.workItem)}</div>
-            </div>
-            <div class="pc-stages" onclick="event.stopPropagation()">
-              <div class="st-chip ${p.stage === "KIEM_KE" ? "on-kiemke" : ""}" onclick="quickSetStage('${p.id}','KIEM_KE')">Kiểm kê</div>
-              <div class="st-chip ${p.stage === "DUYET_PA" ? "on-duyet" : ""}" onclick="quickSetStage('${p.id}','DUYET_PA')">Duyệt PA</div>
-              <div class="st-chip ${p.stage === "CHI_TRA" ? "on-chitra" : ""}" onclick="quickSetStage('${p.id}','CHI_TRA')">Chi trả</div>
-              <div class="st-chip ${p.stage === "GIAO_MB" ? "on-giaomb" : ""}" onclick="quickSetStage('${p.id}','GIAO_MB')">Giao MB</div>
-            </div>
-            <div class="pc-footer" onclick="event.stopPropagation()">
-              <span class="pc-money ${p.paid ? "paid" : ""}">${formatNumber(p.money)} đ (${p.paid ? "Đã nhận" : "Chưa nhận"})</span>
-              <button class="btn-mini" onclick="openEditParcelModal('${p.id}')">✏️ Sửa</button>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function focusParcelFromList(parcelId) {
-      const p = appState.parcels.find(x => x.id === parcelId);
-      if (!p) return;
-      appState.selectedParcelId = parcelId;
-      rebuildMapPolygons();
-      openParcelPopup(parcelId);
-      renderParcelList();
-      if (p.centroid) {
-        map.panTo(p.centroid);
-      }
-    }
-
-    function quickSetStage(parcelId, stage) {
-      const p = appState.parcels.find(x => x.id === parcelId);
-      if (!p) return;
-      p.stage = p.stage === stage ? "NONE" : stage;
-      saveStateToStorage();
-      rebuildMapPolygons();
-      if (appState.selectedParcelId === parcelId) openParcelPopup(parcelId);
-      updateKPIs();
-      renderParcelList();
-    }
-
-    function openEditParcelModal(parcelId) {
-      const id = parcelId || appState.selectedParcelId;
-      const p = appState.parcels.find(x => x.id === id);
-      if (!p) return;
-      appState.selectedParcelId = id;
-      document.getElementById("edProject").value = p.project || "";
-      document.getElementById("edWorkItem").value = p.workItem || "";
-      document.getElementById("edSheetNo").value = p.sheetNo || "";
-      document.getElementById("edParcelNo").value = p.parcelNo || "";
-      document.getElementById("edLandType").value = p.landType || "";
-      document.getElementById("edArea").value = p.area || "";
-      document.getElementById("edOwner").value = p.owner || "";
-      document.getElementById("edPhone").value = p.phone || "";
-      document.getElementById("edAddress").value = p.address || "";
-      document.getElementById("edLandStatus").value = p.landStatus || "";
-      document.getElementById("edMoney").value = p.money || 0;
-      document.getElementById("modalEditParcel").classList.add("open");
-    }
-
-    function saveEditParcel() {
-      const p = appState.parcels.find(x => x.id === appState.selectedParcelId);
-      if (!p) return;
-      p.project = document.getElementById("edProject").value.trim() || p.project;
-      p.workItem = document.getElementById("edWorkItem").value.trim() || p.workItem;
-      p.sheetNo = document.getElementById("edSheetNo").value.trim();
-      p.parcelNo = document.getElementById("edParcelNo").value.trim();
-      p.landType = document.getElementById("edLandType").value.trim();
-      p.area = parseFloat(document.getElementById("edArea").value) || 0;
-      p.owner = document.getElementById("edOwner").value.trim();
-      p.phone = document.getElementById("edPhone").value.trim();
-      p.address = document.getElementById("edAddress").value.trim();
-      p.landStatus = document.getElementById("edLandStatus").value.trim();
-      p.money = Number(document.getElementById("edMoney").value || 0);
-
-      saveStateToStorage();
-      closeModal("modalEditParcel");
-      refreshAllUI(true);
-      openParcelPopup(p.id);
-      showToast("✅ Đã cập nhật đầy đủ thông tin thửa đất!");
-    }
-
-    function updateKPIs() {
-      const list = appState.parcels.filter(isPolygonFeature);
-      const totalArea = list.reduce((s, p) => s + Number(p.area || 0), 0);
-      const giaoList = list.filter(p => p.stage === "GIAO_MB");
-      const duyetList = list.filter(p => p.stage === "DUYET_PA" || p.stage === "CHI_TRA");
-      const totalMoney = list.reduce((s, p) => s + Number(p.money || 0), 0);
-      const paidMoney = list.filter(p => p.paid).reduce((s, p) => s + Number(p.money || 0), 0);
-
-      document.getElementById("kpiCountAll").textContent = `${list.length} thửa`;
-      document.getElementById("kpiAreaAll").textContent = `${formatNumber(totalArea)} m²`;
-
-      document.getElementById("kpiAreaGiao").textContent = `${formatNumber(giaoList.reduce((s, p) => s + Number(p.area || 0), 0))} m²`;
-      document.getElementById("kpiCountGiao").textContent = `${giaoList.length} thửa đã bàn giao`;
-
-      document.getElementById("kpiAreaDuyet").textContent = `${formatNumber(duyetList.reduce((s, p) => s + Number(p.area || 0), 0))} m²`;
-      document.getElementById("kpiCountDuyet").textContent = `${duyetList.length} thửa duyệt PA / chi trả`;
-
-      document.getElementById("kpiMoneyTotal").textContent = `${formatNumber(totalMoney)} đ`;
-      document.getElementById("kpiMoneyPaid").textContent = `Đã chi: ${formatNumber(paidMoney)} đ`;
-    }
-
-    function setStageFilter(stage) {
-      appState.filterStage = stage;
-      appState.currentPage = 1;
-      document.getElementById("filterStageSelect").value = stage;
-      document.querySelectorAll(".kpi-card").forEach(c => {
-        c.classList.toggle("active", c.dataset.kpifilter === stage);
-      });
-      renderParcelList();
-    }
-
-    function debouncedSearch() {
-      clearTimeout(searchTimer);
-      searchTimer = setTimeout(() => {
-        appState.searchQuery = document.getElementById("searchInput").value.trim();
-        appState.currentPage = 1;
-        renderParcelList();
-      }, 180);
-    }
-
-    function onFilterChange() {
-      appState.filterProjectScope = document.getElementById("filterProjectSelect").value;
-      appState.filterStage = document.getElementById("filterStageSelect").value;
-      appState.currentPage = 1;
-      renderParcelList();
-    }
-
-    function changePage(delta) {
-      const totalPages = Math.max(1, Math.ceil(getFilteredParcels().length / appState.pageSize));
-      appState.currentPage = Math.min(totalPages, Math.max(1, appState.currentPage + delta));
-      renderParcelList();
-    }
-
-    // =========================================================================
-    // 11. ĐỒNG BỘ GOOGLE SHEET THƯỜNG XUYÊN (APPS SCRIPT WEB APP)
-    // =========================================================================
-    function openSheetSyncModal() {
-      closeMainMenu();
-      document.getElementById("gsheetUrlInput").value = appState.gsheetUrl || "";
-      document.getElementById("gsheetTokenInput").value = appState.gsheetToken || "";
-      document.getElementById("gsheetAutoSyncChk").checked = !!appState.gsheetAutoSync;
-      document.getElementById("modalSheetSync").classList.add("open");
-    }
-
-    // Chỉ đọc ô nhập khi người dùng bấm Lưu (không còn bị ghi đè bởi tự động đồng bộ)
-    function saveSheetConfig(silent) {
-      const url = document.getElementById("gsheetUrlInput").value.trim();
-      if (url && !/^https:\/\//i.test(url)) {
-        if (!silent) showToast("⚠️ URL Apps Script phải bắt đầu bằng https://");
-        return false;
-      }
-      appState.gsheetUrl = url;
-      appState.gsheetToken = document.getElementById("gsheetTokenInput").value.trim();
-      appState.gsheetAutoSync = document.getElementById("gsheetAutoSyncChk").checked;
-      lastSyncSignature = ""; // cấu hình đổi → lần đồng bộ sau gửi lại đầy đủ
-      saveStateToStorage();
-      setupAutoSyncTimer();
-      if (!silent) showToast("☁️ Đã lưu cấu hình liên kết Google Sheet!");
-      return true;
-    }
-
-    function setupAutoSyncTimer() {
-      if (autoSyncInterval) clearInterval(autoSyncInterval);
-      autoSyncInterval = null;
-      if (appState.gsheetAutoSync && appState.gsheetUrl) {
-        autoSyncInterval = setInterval(() => syncGoogleSheetNow(true), 60000);
-      }
-    }
-
-    let lastSyncSignature = "";
-    let syncInFlight = false;
-
-    async function syncGoogleSheetNow(silent = false) {
-      const statusEl = document.getElementById("gsheetSyncStatus");
-      if (!appState.gsheetUrl) {
-        if (!silent) showToast("⚠️ Vui lòng dán URL Google Apps Script Web App!");
-        return;
-      }
-      if (syncInFlight) return;
-
-      // Không gửi dữ liệu demo; chỉ gửi các trường cần thiết
-      const parcels = appState.parcels.filter(p => !isDemoParcel(p)).map(p => ({
-        id: p.id,
-        project: p.project,
-        workItem: p.workItem,
-        sheetNo: p.sheetNo,
-        parcelNo: p.parcelNo,
-        landType: p.landType,
-        area: p.area,
-        owner: p.owner,
-        phone: p.phone,
-        address: p.address,
-        landStatus: p.landStatus,
-        stage: STAGE_META[p.stage]?.label || p.stage,
-        money: p.money,
-        paid: p.paid ? "Đã nhận tiền" : "Chưa nhận tiền"
-      }));
-
-      // Tự động đồng bộ: bỏ qua nếu dữ liệu không đổi so với lần gửi trước
-      const signature = JSON.stringify(parcels);
-      if (silent && signature === lastSyncSignature) {
-        statusEl.textContent = "Dữ liệu không đổi, chưa cần gửi lại";
-        return;
-      }
-
-      statusEl.textContent = "Đang đồng bộ...";
-      syncInFlight = true;
-      try {
-        // no-cors: trình duyệt không cho đọc phản hồi, nên chỉ xác nhận được là ĐÃ GỬI
-        await fetch(appState.gsheetUrl, {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "text/plain" },
-          body: JSON.stringify({
-            action: "SYNC_PD_GPMB",
-            token: appState.gsheetToken || "",
-            timestamp: new Date().toISOString(),
-            parcels
-          })
-        });
-        lastSyncSignature = signature;
-        const nowStr = new Date().toLocaleTimeString("vi-VN");
-        statusEl.textContent = `Đã gửi lúc ${nowStr} (chưa xác nhận được từ Sheet)`;
-        if (!silent) showToast(`☁️ Đã gửi ${parcels.length} thửa lên Google Sheet (chưa xác nhận được kết quả)`);
-      } catch (err) {
-        statusEl.textContent = "Lỗi kết nối Sheet";
-        if (!silent) showToast("❌ Lỗi đồng bộ Google Sheet!");
-      } finally {
-        syncInFlight = false;
-      }
-    }
-
-    // =========================================================================
-    // 12. TIỆN ÍCH HÌNH HỌC, LƯU TRỮ & DỮ LIỆU MẪU KHỞI ĐỘNG
-    // =========================================================================
-    // Trọng tâm diện tích (công thức shoelace), đầu vào ring [lat, lon]
-    function computeAreaCentroid(ring) {
-      let x = 0, y = 0, area = 0;
-      const n = ring.length;
-      for (let i = 0; i < n; i++) {
-        const [y0, x0] = ring[i];
-        const [y1, x1] = ring[(i + 1) % n];
-        const f = x0 * y1 - x1 * y0;
-        area += f;
-        x += (x0 + x1) * f;
-        y += (y0 + y1) * f;
-      }
-      if (Math.abs(area) < 1e-12) {
-        const avgLat = ring.reduce((s, r) => s + r[0], 0) / n;
-        const avgLon = ring.reduce((s, r) => s + r[1], 0) / n;
-        return [avgLat, avgLon];
-      }
-      area *= 0.5;
-      return [y / (6 * area), x / (6 * area)];
-    }
-
-    // Kiểm tra điểm nằm trong vùng (quy tắc even-odd: đúng với cả lỗ rỗng)
-    function pointInRings(lat, lon, rings) {
-      let inside = false;
-      for (const ring of rings) {
-        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-          const yi = ring[i][0], xi = ring[i][1];
-          const yj = ring[j][0], xj = ring[j][1];
-          if ((yi > lat) !== (yj > lat) && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) {
-            inside = !inside;
-          }
-        }
-      }
-      return inside;
-    }
-
-    // Khoảng cách nhỏ nhất từ điểm tới biên (đơn vị độ, đã co lon theo kx để so sánh gần đúng)
-    function distToEdges(lat, lon, rings, kx) {
-      let best = Infinity;
-      for (const ring of rings) {
-        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-          const ay = ring[j][0], ax = ring[j][1];
-          const by = ring[i][0], bx = ring[i][1];
-          const px = (lon - ax) * kx, py = lat - ay;
-          const sx = (bx - ax) * kx, sy = by - ay;
-          const len2 = sx * sx + sy * sy;
-          let t = len2 ? (px * sx + py * sy) / len2 : 0;
-          t = Math.max(0, Math.min(1, t));
-          const dx = px - sx * t, dy = py - sy * t;
-          const d = Math.hypot(dx, dy);
-          if (d < best) best = d;
-        }
-      }
-      return best;
-    }
-
-    // Điểm đặt tick/nhãn: LUÔN nằm trong thửa (kể cả thửa lõm, chữ L, có lỗ rỗng).
-    // Ưu tiên trọng tâm nếu nằm trong thửa; nếu không thì quét lưới và tinh chỉnh
-    // để tìm điểm xa biên nhất.
-    function computeInteriorPoint(rings) {
-      const outer = rings && rings[0];
-      if (!outer || outer.length < 3) return null;
-      const c = computeAreaCentroid(outer);
-
-      let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
-      outer.forEach(([la, lo]) => {
-        if (la < minLat) minLat = la;
-        if (la > maxLat) maxLat = la;
-        if (lo < minLon) minLon = lo;
-        if (lo > maxLon) maxLon = lo;
-      });
-      const kx = Math.cos(((minLat + maxLat) / 2) * Math.PI / 180);
-
-      let best = null, bestD = -1;
-      const consider = (la, lo) => {
-        if (!pointInRings(la, lo, rings)) return;
-        const d = distToEdges(la, lo, rings, kx);
-        if (d > bestD) { bestD = d; best = [la, lo]; }
-      };
-
-      consider(c[0], c[1]);
-      const N = 24;
-      const stepLat = (maxLat - minLat) / N;
-      const stepLon = (maxLon - minLon) / N;
-      if (stepLat > 0 && stepLon > 0) {
-        for (let i = 0; i < N; i++) {
-          for (let j = 0; j < N; j++) {
-            consider(minLat + (i + 0.5) * stepLat, minLon + (j + 0.5) * stepLon);
-          }
-        }
-      }
-      if (!best) return c;
-
-      // Tinh chỉnh cục bộ quanh điểm tốt nhất
-      let clat = best[0], clon = best[1];
-      let step = Math.max(stepLat, stepLon) / 2;
-      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-      for (let it = 0; it < 60 && step > 1e-9; it++) {
-        let improved = false;
-        for (const [dy, dx] of dirs) {
-          const la = clat + dy * step, lo = clon + dx * step;
-          if (!pointInRings(la, lo, rings)) continue;
-          const d = distToEdges(la, lo, rings, kx);
-          if (d > bestD) {
-            bestD = d;
-            clat = la; clon = lo;
-            best = [la, lo];
-            improved = true;
-          }
-        }
-        if (!improved) step *= 0.5;
-      }
-      return best;
-    }
-
-    function computeInteriorCentroid(ring) {
-      return computeInteriorPoint([ring]);
-    }
-
-    // Diện tích trên elipsoid WGS84: chiếu cục bộ (bán kính N, M của elipsoid) rồi tính theo công thức shoelace.
-    // Chính xác cho thửa đất (vài km); thay cho công thức mặt cầu cũ có sai số ~0,5%.
-    function computeGeodesicArea(ring) {
-      if (!ring || ring.length < 3) return 0;
-      const a = 6378137, e2 = 0.00669437999014;
-      const lat0 = ring.reduce((s, p) => s + p[0], 0) / ring.length;
-      const lon0 = ring.reduce((s, p) => s + p[1], 0) / ring.length;
-      const phi0 = (lat0 * Math.PI) / 180;
-      const W = Math.sqrt(1 - e2 * Math.sin(phi0) * Math.sin(phi0));
-      const N = a / W;
-      const M = (a * (1 - e2)) / (W * W * W);
-      const xs = ring.map(p => ((p[1] - lon0) * Math.PI / 180) * N * Math.cos(phi0));
-      const ys = ring.map(p => ((p[0] - lat0) * Math.PI / 180) * M);
-      let total = 0;
-      for (let i = 0; i < ring.length; i++) {
-        const j = (i + 1) % ring.length;
-        total += xs[i] * ys[j] - xs[j] * ys[i];
-      }
-      return Math.round((Math.abs(total) / 2) * 10) / 10;
-    }
-
-    function fitAllParcels() {
-      const bounds = L.latLngBounds([]);
-      const layerMap = new Map(appState.layers.map(l => [l.id, l]));
-      appState.parcels.forEach(p => {
-        const layer = layerMap.get(p.layerId);
-        if (layer && !layer.visible) return;
-        if (p.rings && p.rings[0]) p.rings[0].forEach(pt => bounds.extend(pt));
-        if (p.lines) p.lines.forEach(l => l.forEach(pt => bounds.extend(pt)));
-        if (p.point) bounds.extend(p.point);
-      });
-      if (bounds.isValid()) map.fitBounds(bounds, { padding: [70, 70] });
-    }
-
-    function refreshAllUI(rebuildGeometry) {
-      // Cập nhật dropdown lớp trên thanh ngang Hình 6
-      const layerSel = document.getElementById("activeLayerSelect");
-      layerSel.innerHTML = `<option value="ALL">Tất cả lớp (${appState.layers.length})</option>` +
-        appState.layers.map(l => `<option value="${l.id}">${escapeHtml(l.name)} [${escapeHtml(l.project)}]</option>`).join("");
-      layerSel.value = appState.activeLayerId;
-
-      // Cập nhật dropdown lọc Dự án / Hạng mục bên phải
-      const projSel = document.getElementById("filterProjectSelect");
-      const scopes = Array.from(new Set(appState.layers.map(l => `${l.project}|||${l.workItem}`)));
-      projSel.innerHTML = `<option value="ALL">Tất cả Dự án / Hạng mục</option>` +
-        scopes.map(s => {
-          const [pr, wi] = s.split("|||");
-          return `<option value="${escapeHtml(s)}">${escapeHtml(pr)} — ${escapeHtml(wi)}</option>`;
-        }).join("");
-      projSel.value = appState.filterProjectScope;
-
-      if (rebuildGeometry) rebuildMapPolygons();
-      updateKPIs();
-      renderParcelList();
-    }
-
-    
-    // ---- Lưu trữ: IndexedDB (dung lượng lớn, tránh giới hạn ~5 MB của localStorage) ----
-    const IDB_NAME = "PD_GPMB_DB";
-    const IDB_STORE = "kv";
-    let idbPromise = null;
-
-    function openIdb() {
-      if (idbPromise) return idbPromise;
-      idbPromise = new Promise((resolve, reject) => {
-        if (!window.indexedDB) { reject(new Error("Trình duyệt không hỗ trợ IndexedDB")); return; }
-        const req = indexedDB.open(IDB_NAME, 1);
-        req.onupgradeneeded = () => req.result.createObjectStore(IDB_STORE);
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-      return idbPromise;
-    }
-
-    async function idbGet(key) {
-      const db = await openIdb();
-      return new Promise((resolve, reject) => {
-        const req = db.transaction(IDB_STORE, "readonly").objectStore(IDB_STORE).get(key);
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-    }
-
-    async function idbSet(key, value) {
-      const db = await openIdb();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(IDB_STORE, "readwrite");
-        tx.objectStore(IDB_STORE).put(value, key);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-        tx.onabort = () => reject(tx.error || new Error("Ghi IndexedDB bị hủy"));
-      });
-    }
-
-    // Thống kê lần nạp gần nhất (hiển thị cho người dùng để biết file có bị bỏ sót gì không)
-    let lastImportStats = null;
-
-    let storageWarned = false;
-    function saveStateToStorage() {
-      const snapshot = {
-        layers: appState.layers,
-        parcels: appState.parcels,
-        settings: appState.settings,
-        gsheetUrl: appState.gsheetUrl,
-        gsheetToken: appState.gsheetToken,
-        icons: appState.icons,
-        gsheetAutoSync: appState.gsheetAutoSync
-      };
-      return idbSet("state", snapshot)
-        .then(() => { storageWarned = false; })
-        .catch(err => {
-          console.error("Lưu dữ liệu thất bại:", err);
-          if (!storageWarned) {
-            storageWarned = true;
-            showToast("⚠️ Không lưu được dữ liệu vào trình duyệt. Hãy xuất Excel để sao lưu!");
-          }
-        });
-    }
-
-    async function loadSavedState() {
-      let data = null;
-      try {
-        data = await idbGet("state");
-      } catch (e) {
-        console.error("Không đọc được IndexedDB:", e);
-      }
-      if (!data) {
-        // Chuyển dữ liệu cũ (bản 1.0/1.1 lưu trong localStorage) sang IndexedDB
-        try {
-          const raw = localStorage.getItem("PD_GPMB_1_0_STATE");
-          if (raw) {
-            data = JSON.parse(raw);
-            migrated = true;
-          }
-        } catch (e) {
-          console.error("Không đọc được dữ liệu localStorage cũ:", e);
-        }
-      }
-      if (!data) return;
-      if (Array.isArray(data.layers)) appState.layers = data.layers;
-      if (Array.isArray(data.parcels)) appState.parcels = data.parcels.filter(p => p.geomType !== "LineString");
-      if (data.settings) appState.settings = { ...DEFAULT_SETTINGS, ...data.settings };
-      if (data.gsheetUrl) appState.gsheetUrl = data.gsheetUrl;
-      if (data.gsheetToken) appState.gsheetToken = data.gsheetToken;
-      if (data.icons) appState.icons = data.icons;
-      appState.gsheetAutoSync = !!data.gsheetAutoSync;
-
-      // Gỡ MỘT LẦN các lớp dữ liệu KMZ/KML và lớp mẫu đã lưu trong trình duyệt.
-      // Cờ riêng để các lần nạp KMZ/KML sau này không bị gỡ.
-      const PURGE_KEY = "PD_GPMB_PURGE_KMZ_V1";
-      let purgeDone = false;
-      try { purgeDone = !!localStorage.getItem(PURGE_KEY); } catch (e) { /* bỏ qua */ }
-      if (!purgeDone) {
-        const dropIds = new Set(appState.layers
-          .filter(l => ["KMZ/KML", "THỬA DỰNG", "DEMO"].includes(l.sourceType))
-          .map(l => l.id));
-        if (dropIds.size) {
-          appState.layers = appState.layers.filter(l => !dropIds.has(l.id));
-          appState.parcels = appState.parcels.filter(p => !dropIds.has(p.layerId));
-          if (appState.activeLayerId !== "ALL" && !appState.layers.some(l => l.id === appState.activeLayerId)) {
-            appState.activeLayerId = "ALL";
-          }
-          migrated = true;
-        }
-        try { localStorage.setItem(PURGE_KEY, "1"); } catch (e) { /* bỏ qua */ }
-      }
-      if (migrated) saveStateToStorage();
-    }
-    let migrated = false;
-
-    function toggleMainMenu() { document.getElementById("mainDropdown").classList.toggle("open"); }
-    function closeMainMenu() { document.getElementById("mainDropdown").classList.remove("open"); }
-    function openImportMapModal() { closeMainMenu(); document.getElementById("modalImportMap").classList.add("open"); }
-    function openImportExcelModal() { closeMainMenu(); document.getElementById("modalImportExcel").classList.add("open"); }
-    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
-
-    function showToast(msg) {
-      const t = document.getElementById("toastBox");
-      t.textContent = msg;
-      t.classList.add("show");
-      clearTimeout(t._timer);
-      t._timer = setTimeout(() => t.classList.remove("show"), 3000);
-    }
-
-    function normalizeKey(str) {
-      return String(str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().replace(/[^a-z0-9]/g, "");
-    }
-    function pickAttr(mapObj, keys) {
-      for (const k of keys) if (mapObj[k]) return mapObj[k];
-      return "";
-    }
-    // Đọc số kiểu Việt Nam/quốc tế: "1.450,5" | "1,450.5" | "680.000.000" | "680000000" | "1450,5"
-    function parseVnNumber(v) {
-      if (typeof v === "number") return isFinite(v) ? v : 0;
-      let s = String(v ?? "").trim().replace(/[^\d.,-]/g, "");
-      if (!s) return 0;
-      const hasDot = s.includes("."), hasComma = s.includes(",");
-      if (hasDot && hasComma) {
-        s = s.lastIndexOf(",") > s.lastIndexOf(".")
-          ? s.replace(/\./g, "").replace(",", ".")
-          : s.replace(/,/g, "");
-      } else if (hasDot) {
-        if ((s.match(/\./g) || []).length > 1 || /\.\d{3}$/.test(s)) s = s.replace(/\./g, "");
-      } else if (hasComma) {
-        if ((s.match(/,/g) || []).length > 1 || /,\d{3}$/.test(s)) s = s.replace(/,/g, "");
-        else s = s.replace(",", ".");
-      }
-      const n = parseFloat(s);
-      return isFinite(n) ? n : 0;
-    }
-
-    function isDemoParcel(p) {
-      const l = appState.layers.find(x => x.id === p.layerId);
-      return !!l && l.sourceType === "DEMO";
-    }
-
-    function formatNumber(n) { return Number(n || 0).toLocaleString("vi-VN"); }
-    function escapeHtml(s) {
-      return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-    }
-
-    window.addEventListener("DOMContentLoaded", initApp);
-  </script>
-</body>
-</html>
+        if (ent.type === "
