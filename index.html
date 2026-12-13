@@ -4156,7 +4156,7 @@
     }
     function hideLoginOverlay() { document.getElementById("loginOverlay").style.display = "none"; }
 
-    function authErrorText(code) {
+    function authErrorText(code, message) {
       const msgs = {
         not_found: "Key không đúng",
         inactive: "Key đã bị khóa, liên hệ quản lý",
@@ -4164,9 +4164,12 @@
         expired: "Phiên đã hết hạn, vui lòng đăng nhập lại",
         bad_token: "Phiên không hợp lệ, vui lòng đăng nhập lại",
         no_token: "Vui lòng đăng nhập",
-        forbidden: "Chỉ chủ hệ thống mới được thực hiện"
+        forbidden: "Chỉ chủ hệ thống mới được thực hiện",
+        unknown_action: "Máy chủ Apps Script chưa cập nhật nhánh quản trị key (adminList/adminCreate) — hãy dán code mới và triển khai Phiên bản mới",
+        server_error: "Lỗi phía máy chủ Apps Script (kiểm tra tên tab KEY/PHIEN hoặc KEY_SHEET_ID)"
       };
-      return msgs[code] || "Có lỗi, thử lại sau";
+      const base = msgs[code] || "Có lỗi, thử lại sau";
+      return message ? `${base} (${message})` : base;
     }
 
     async function doLogin() {
@@ -4326,7 +4329,7 @@
       let r = null;
       try { r = await authPost({ action: "adminList", token: authSession.token }); } catch (e) { r = null; }
       if (!r || !r.ok) {
-        box.textContent = "Không tải được danh sách: " + authErrorText(r && r.code);
+        box.textContent = "Không tải được danh sách: " + authErrorText(r && r.code, r && r.message);
         handleAuthError(r);
         return;
       }
@@ -4369,7 +4372,7 @@
     async function setKeyStatus(id, status) {
       let r = null;
       try { r = await authPost({ action: "adminSetStatus", token: authSession.token, id, status }); } catch (e) { r = null; }
-      if (!r || !r.ok) { showToast("❌ " + authErrorText(r && r.code)); handleAuthError(r); return; }
+      if (!r || !r.ok) { showToast("❌ " + authErrorText(r && r.code, r && r.message)); handleAuthError(r); return; }
       showToast(status === "LOCKED" ? "🔒 Đã khóa key" : "🔓 Đã mở key");
       loadAdminKeys();
     }
@@ -4386,7 +4389,7 @@
       if (!data.name || !data.projects) { showToast("⚠️ Nhập họ tên và công trình được phép"); return; }
       let r = null;
       try { r = await authPost({ action: "adminCreate", token: authSession.token, data }); } catch (e) { r = null; }
-      if (!r || !r.ok) { showToast("❌ " + authErrorText(r && r.code)); handleAuthError(r); return; }
+      if (!r || !r.ok) { showToast("❌ " + authErrorText(r && r.code, r && r.message)); handleAuthError(r); return; }
       const box = document.getElementById("newKeyBox");
       box.style.display = "block";
       box.textContent = "Key mới cho " + data.name + ": " + r.key + "  (đã lưu trong sheet KEY, gửi cho khách)";
