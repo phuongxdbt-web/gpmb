@@ -317,14 +317,194 @@
       .modal-foot button { min-height: 42px; }
       .adv-box { width: 100%; box-sizing: border-box; }
     }
+
+    /* ===== Máy tính: ẩn/hiện danh sách để rộng màn hình thuyết trình (chỉ chỉnh giao diện) ===== */
+    #btnPanelDesk { display: none; }
+    @media (min-width: 769px) {
+      .top-menu-wrap { top: 10px; right: 10px; }
+      .right-panel { top: 60px; }
+      .kpi-bar { right: auto; width: calc((100vw - 328px) / 0.85); transform: scale(0.85); transform-origin: top left; }
+      .kpi-card { padding: 4px 10px; }
+      .kpi-title { font-size: 10px; }
+      .kpi-val { font-size: 14px; margin-top: 0; }
+      .kpi-sub { font-size: 10px; }
+      .layer-bar { left: 100px !important; right: auto !important; width: calc((100vw - 492px) / 0.85); transform: scale(0.85); transform-origin: left bottom; }
+      #btnPanelDesk {
+        display: block; position: absolute; right: 392px; bottom: 12px; z-index: 630;
+        background: #0f172a; color: #fff; border: none; border-radius: 10px;
+        padding: 9px 14px; font-size: 13px; font-weight: 700; cursor: pointer;
+        box-shadow: 0 2px 10px rgba(0,0,0,.3);
+      }
+      body.panel-hidden .right-panel { display: none; }
+      body.panel-hidden .top-menu-wrap { right: 10px; }
+      body.panel-hidden .layer-bar { width: calc((100vw - 250px) / 0.85); }
+      body.panel-hidden #btnPanelDesk { right: 10px; }
+    }
+
+    @media (min-width: 769px) { .btn-txt { display: none; } }
+    /* Ẩn một số nút với tài khoản chỉ xem */
+    body.chia-se .btn-admin-only { display: none !important; }
+
+    /* ===== Dải đầu trang: tên phần mềm, logo, nút đăng nhập key ===== */
+    #appHeader {
+      position: fixed; top: 0; left: 0; right: 0; height: 58px; z-index: 550;
+      display: flex; align-items: center; justify-content: space-between; padding: 0 16px;
+      background: linear-gradient(90deg, #0b1f4d 0%, #1e3a8a 55%, #0f766e 100%);
+      color: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.25);
+    }
+    .ah-brand { display: flex; align-items: center; gap: 10px; }
+    .ah-name { font-size: 18px; font-weight: 800; letter-spacing: .5px; line-height: 1.1; }
+    .ah-sub { font-size: 11px; opacity: .85; }
+    .ah-right { margin-right: 265px; }
+    .ah-key {
+      padding: 8px 14px; border: 1px solid rgba(255,255,255,.35); border-radius: 10px;
+      background: rgba(255,255,255,.12); color: #fff; font-weight: 700; font-size: 13px; cursor: pointer;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .ah-key:hover { background: rgba(255,255,255,.22); }
+    @media (min-width: 769px) {
+      .left-rail { left: 4px !important; top: 70px !important; }
+      .kpi-bar { top: 70px !important; }
+      .right-panel { top: 128px !important; }
+      .top-menu-wrap { top: 9px !important; }
+    }
+    @media (max-width: 768px) {
+      #appHeader { height: 52px; padding: 0 10px; }
+      .ah-sub { display: none; }
+      .ah-right { margin-right: 0; margin-top: 52px; }
+      .kpi-bar { top: 60px !important; }
+      .left-rail { top: 126px !important; }
+      .layer-bar { top: 126px !important; }
+      .parcel-popup { top: 126px !important; }
+    }
+
+    /* ===== Dải xanh đầu trang: KPI 1..4 nằm gọn ngang hàng trên dải xanh ===== */
+    #appHeader { height: 64px; flex-wrap: nowrap; align-items: center; padding: 6px 14px; gap: 10px; }
+    #appHeader > .ah-brand { height: 48px; display: flex; align-items: center; flex-shrink: 0; }
+    #appHeader > .ah-right { height: 48px; display: flex; align-items: center; margin-right: 54px; margin-top: 0; flex-shrink: 0; }
+    .ah-logo { width: 44px; height: auto; border-radius: 8px; background: #fff; padding: 3px; box-sizing: border-box; }
+    .ah-name { font-size: 16px; }
+    .ah-sub { white-space: nowrap; min-width: 0; font-size: 11px; padding: 0; opacity: .88; }
+    #appHeader #kpiBar {
+      position: static !important;
+      flex: 1 1 auto;
+      display: grid !important;
+      grid-template-columns: repeat(4, minmax(110px, 1fr));
+      gap: 6px;
+      margin: 0 6px !important;
+      padding: 0 !important;
+      width: auto !important;
+      transform: none !important;
+      pointer-events: auto;
+    }
+    #appHeader .kpi-card {
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+    }
+    #appHeader .kpi-title { font-size: 9.5px; }
+    #appHeader .kpi-val { font-size: 12.5px; margin-top: 1px; }
+    #appHeader .kpi-sub { font-size: 9.5px; margin-top: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .btn-main-menu { min-width: 0; padding: 8px 12px; font-size: 18px; line-height: 1; }
+
+    @media (min-width: 769px) {
+      .left-rail { left: 4px !important; top: 76px !important; }
+      .right-panel { top: 76px !important; bottom: 12px !important; }
+      .layer-bar { left: 100px !important; right: 62px !important; bottom: 12px !important; width: calc((100vw - 162px) / 0.85) !important; transform: scale(0.85); transform-origin: left bottom; }
+      body.panel-hidden .layer-bar { width: calc((100vw - 162px) / 0.85); }
+      #btnPanelDesk { right: 10px !important; bottom: 12px !important; }
+    }
+    @media (max-width: 768px) {
+      #appHeader { height: auto; flex-wrap: wrap; padding: 6px 10px; gap: 6px; }
+      #appHeader > .ah-brand, #appHeader > .ah-right { height: 44px; margin-right: 0; margin-top: 0; }
+      #appHeader #kpiBar {
+        flex: 0 0 100%;
+        grid-template-columns: repeat(2, 1fr) !important;
+        grid-auto-flow: row !important;
+        overflow-x: visible !important;
+        margin-top: 4px !important;
+      }
+      .left-rail { top: 176px !important; }
+      .layer-bar { top: 176px !important; bottom: auto !important; }
+      .parcel-popup { top: 176px !important; }
+      .right-panel { top: auto !important; bottom: 0 !important; height: 54vh !important; }
+      .btn-toggle-layerbar { bottom: calc(54vh + 8px) !important; }
+      #btnPanelToggle { bottom: calc(54vh + 8px) !important; }
+      body.panel-collapsed .btn-toggle-layerbar,
+      body.panel-collapsed #btnPanelToggle { bottom: 8px !important; }
+    }
+  
+    /* ===== Đầu trang gọn, sát cụm PD GPMB & mở rộng thanh KPI ===== */
+    #appHeader {
+      height: 60px !important;
+      flex-wrap: nowrap !important;
+      align-items: center !important;
+      justify-content: flex-start !important;
+      padding: 6px 12px !important;
+      gap: 8px !important;
+    }
+    #appHeader > .ah-brand {
+      height: 46px !important;
+      display: flex !important;
+      align-items: center !important;
+      flex-shrink: 0 !important;
+    }
+    #appHeader > .ah-right {
+      height: 46px !important;
+      display: flex !important;
+      align-items: center !important;
+      margin: 0 !important;
+      flex-shrink: 0 !important;
+    }
+    #appHeader #kpiBar {
+      position: static !important;
+      flex: 1 1 auto !important;
+      display: grid !important;
+      grid-template-columns: repeat(4, minmax(110px, 1fr)) !important;
+      gap: 6px !important;
+      margin: 0 8px 0 6px !important;
+      padding: 0 !important;
+      width: auto !important;
+      transform: none !important;
+      pointer-events: auto !important;
+    }
+    .top-menu-wrap {
+      top: 10px !important;
+      right: 10px !important;
+    }
+
+  
+    /* ===== Thu gọn ô tài khoản / admin cho gọn đẹp sát cụm PD GPMB ===== */
+    #appHeader > .ah-right {
+      height: 34px !important;
+      display: flex !important;
+      align-items: center !important;
+      margin: 0 2px 0 0 !important;
+      flex-shrink: 0 !important;
+    }
+    #appHeader .ah-key {
+      padding: 5px 10px !important;
+      font-size: 11.5px !important;
+      border-radius: 8px !important;
+      max-width: 175px !important;
+      white-space: nowrap !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+    }
+
   </style>
 </head>
 <body>
-  <button id="btnPanelToggle" onclick="togglePanelPhone()">📋 Ẩn/Hiện danh sách</button>
-  <div id="map"></div>
-
-  <!-- Top KPI Bar (Hình 3) -->
-  <div class="kpi-bar" id="kpiBar">
+    <div id="appHeader">
+    <div class="ah-brand">
+      <img class="ah-logo" alt="Phương Đông" src="data:image/png;base64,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" />
+      <div><div class="ah-name">PD GPMB</div><div class="ah-sub">Quản lý giải phóng mặt bằng &amp; bồi thường</div></div>
+    </div>
+    <div class="ah-right">
+      <button id="btnKeyHeader" class="ah-key" onclick="onKeyHeaderClick()">🔑 Đăng nhập key</button>
+    </div>
+    <div class="kpi-bar" id="kpiBar">
     <div class="kpi-card active" data-kpifilter="ALL" onclick="setStageFilter('ALL')">
       <div class="kpi-title"><span>Tổng phạm vi lọc</span><span id="kpiCountAll">0 thửa</span></div>
       <div class="kpi-val" id="kpiAreaAll">0 m²</div>
@@ -346,10 +526,45 @@
       <div class="kpi-sub" id="kpiMoneyPaid">Đã chi: 0 đ</div>
     </div>
   </div>
+  </div>
+<div id="loginOverlay" style="position:fixed;inset:0;z-index:2000;background:rgba(15,23,42,.92);display:none;align-items:center;justify-content:center;padding:16px;">
+    <div style="background:#fff;border-radius:16px;padding:24px;max-width:390px;width:100%;box-shadow:0 20px 40px rgba(0,0,0,.4);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <h3 style="margin:0;font-size:18px;">🔑 Đăng nhập PD GPMB</h3>
+        <button type="button" onclick="toggleServerBoxFromLogin()" style="background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;padding:4px 8px;font-size:11.5px;font-weight:700;color:#334155;cursor:pointer;">⚙️ Máy chủ</button>
+      </div>
+      <div style="font-size:13px;color:#475569;margin-bottom:14px;">Bước 1: Dán key được cấp → Bước 2: Bấm <b>Đăng nhập</b>.</div>
+      <input id="loginKeyInput" type="text" autocomplete="off" placeholder="Dán mã key của bạn vào đây..." style="width:100%;padding:12px;border:1.5px solid #93c5fd;border-radius:10px;font-size:15px;font-weight:600;box-sizing:border-box;" onkeydown="if(event.key==='Enter')doLogin()" />
+      <div id="loginServerBox" style="display:none;margin-top:10px;border:1px dashed #cbd5e1;border-radius:10px;padding:10px;background:#f8fafc;">
+        <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;">Liên kết Apps Script xác thực key (/exec):</div>
+        <input id="loginAuthUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12.5px;box-sizing:border-box;" />
+        <div style="display:flex;gap:6px;margin-top:8px;">
+          <button type="button" onclick="saveAuthUrlFromLogin()" style="flex:1;padding:7px;border:none;border-radius:8px;background:#0f766e;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">💾 Lưu liên kết</button>
+          <button type="button" onclick="downloadClientHtmlWithAuth()" style="flex:1;padding:7px;border:none;border-radius:8px;background:#0f172a;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">📥 Xuất file gửi khách</button>
+        </div>
+      </div>
+      <div id="loginMsg" style="color:#b91c1c;font-size:13px;min-height:20px;margin:10px 0;"></div>
+      <button id="loginClose" onclick="hideLoginOverlay()" style="display:none;width:100%;margin-bottom:8px;padding:9px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#334155;font-weight:700;cursor:pointer;">Đóng</button>
+      <button onclick="doLogin()" style="width:100%;padding:12px;border:none;border-radius:10px;background:#1d4ed8;color:#fff;font-weight:700;font-size:15px;cursor:pointer;">🚀 Đăng nhập</button>
+      <button type="button" onclick="hideLoginOverlay()" style="width:100%;margin-top:8px;padding:9px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;color:#334155;font-weight:700;font-size:13px;cursor:pointer;">👁️ Xem thử giao diện & chức năng</button>
+    </div>
+  </div>
+
+  <div id="drawBar" style="display:none;position:absolute;top:70px;left:50%;transform:translateX(-50%);z-index:700;background:#0f172a;color:#fff;padding:8px 12px;border-radius:12px;gap:10px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.35);font-size:13px;">
+    <span>✏️ Nhấn lên bản đồ để thêm đỉnh thửa</span>
+    <button onclick="finishDrawParcel()" style="padding:6px 12px;border:none;border-radius:8px;background:#16a34a;color:#fff;font-weight:700;cursor:pointer;">✔ Hoàn tất</button>
+    <button onclick="cancelDrawParcel()" style="padding:6px 12px;border:none;border-radius:8px;background:#64748b;color:#fff;font-weight:700;cursor:pointer;">✖ Hủy</button>
+  </div>
+  <button id="btnPanelDesk" title="Ẩn danh sách" onclick="togglePanelDesk()">▶</button>
+  <button id="btnPanelToggle" onclick="togglePanelPhone()">📋 Ẩn/Hiện danh sách</button>
+  <div id="map"></div>
+
+  <!-- Top KPI Bar (Hình 3) -->
+  
 
   <!-- Top-Right Dropdown Menu (Hình 2) -->
   <div class="top-menu-wrap">
-    <button class="btn-main-menu" onclick="toggleMainMenu()">☰ Chức năng GPMB ▾</button>
+    <button class="btn-main-menu" onclick="toggleMainMenu()">☰</button>
     <div class="dropdown-menu" id="mainDropdown">
       <button class="dd-item" onclick="openImportMapModal()">🗺️ Nạp bản đồ KMZ / KML / DXF</button>
       <button class="dd-item" onclick="openImportExcelModal()">📊 Nạp Excel danh sách hộ đền bù</button>
@@ -357,7 +572,13 @@
       <div class="dd-sep"></div>
       <button class="dd-item" onclick="openLayerDeleteModal()">🗑️ Quản lý & Xóa lớp theo Dự án / Hạng mục</button>
       <button class="dd-item" onclick="openSheetSyncModal()">☁️ Liên kết & Đồng bộ Google Sheet</button>
+      <button class="dd-item" onclick="exportStateJson()">💾 Xuất file trạng thái (.json)</button>
+      <button class="dd-item" onclick="triggerImportStateJson()">📂 Nhập file trạng thái (.json)</button>
+      <button class="dd-item" onclick="syncDriveStateNow(false)">☁️ Đồng bộ trạng thái lên/từ Drive</button>
       <button class="dd-item" onclick="openDisplaySettingsModal()">⚙️ Cài đặt hiển thị bản đồ & nhãn</button>
+      <input type="file" id="impStateJsonInput" accept=".json,application/json" style="display:none" onchange="importStateJson(this)" />
+      <button class="dd-item btn-admin-only" id="ddAdminKey" onclick="openAdminKeys()" style="display:none">🔑 Quản trị key</button>
+      <button class="dd-item" id="ddLogout" onclick="logoutApp()" style="display:none">🚪 Đăng xuất (<span id="sessName"></span>)</button>
     </div>
   </div>
 
@@ -367,7 +588,9 @@
     <button class="rail-btn" title="Thu nhỏ" onclick="map.zoomOut()">−</button>
     <button class="rail-btn" title="Toàn cảnh dự án" onclick="fitAllParcels()">⤢</button>
     <button class="rail-btn" title="Nạp bản đồ KMZ/KML/DXF" onclick="openImportMapModal()">🗺️</button>
+    <button class="rail-btn" id="btnBaseQuick" title="Đổi nhanh nền: vệ tinh / đường phố" onclick="toggleBaseMapQuick()">🛰️</button>
     <button class="rail-btn" title="Nạp Excel hộ đền bù" onclick="openImportExcelModal()">📊</button>
+    <button class="rail-btn" title="Vẽ thửa bằng tay" onclick="startDrawParcel()">✏️</button>
     <button class="rail-btn" title="Xóa lớp theo công trình / tên lớp" onclick="openLayerDeleteModal()">🗑️</button>
     <button class="rail-btn" title="Đồng bộ Google Sheet" onclick="openSheetSyncModal()">☁️</button>
     <button class="rail-btn" title="Cài đặt hiển thị (Bánh răng)" onclick="openDisplaySettingsModal()">⚙️</button>
@@ -403,7 +626,7 @@
 
   <!-- Bottom-Left Toggle Button for Horizontal Layer Bar -->
   <button class="btn-toggle-layerbar" id="btnToggleLayerBar" onclick="toggleLayerBar()">
-    🗂️ Ẩn/Hiện thanh lớp
+    🗂️ <span class="btn-txt">Ẩn/Hiện thanh lớp</span>
   </button>
 
   <!-- Horizontal Multi-Layer Control Bar (Hình 6) -->
@@ -440,6 +663,13 @@
       <input type="range" id="rngLayerOpacity" min="10" max="100" value="42" style="width:68px;" oninput="updateLayerOpacity(this.value)" />
       <span class="lb-val" id="lblOpacityVal">42%</span>
       <button class="lb-step-btn" title="Cài đặt hiển thị chi tiết" onclick="openDisplaySettingsModal()">⚙️</button>
+    </div>
+    <div class="lb-sep"></div>
+    <div class="lb-group" style="display:flex;align-items:center;gap:6px;"><span style="font-size:12.5px;font-weight:700;">Nền:</span><select id="baseSelect" onchange="setBaseMapSel(this.value)" style="padding:4px 6px;border-radius:8px;border:1px solid #cbd5e1;"><option value="sat">Vệ tinh</option><option value="osm">Đường phố</option></select></div>
+    <div class="lb-sep"></div>
+    <div class="lb-group">
+      <button class="lb-step-btn" title="Bật/tắt tất cả lớp" onclick="toggleAllLayers()">👁️</button>
+      <button class="lb-step-btn" title="Zoom về phạm vi đang chọn" onclick="zoomToScope()">🔍</button>
     </div>
   </div>
 
@@ -524,6 +754,15 @@
             <input type="checkbox" id="impSwapXY" /> Đảo trục X/Y (VN-2000 X Bắc / Y Đông)
           </label>
         </details>
+        <div class="form-row">
+          <div class="form-group" style="grid-column:1/-1;">
+            <label>Nền bản đồ</label>
+            <div style="display:flex;gap:18px;align-items:center;">
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="radio" name="setBaseMap" value="osm" onchange="previewDisplaySettings()" /> Đường phố</label>
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="radio" name="setBaseMap" value="sat" onchange="previewDisplaySettings()" /> Vệ tinh (xem hiện trạng)</label>
+            </div>
+          </div>
+        </div>
       </div>
       <div class="modal-foot">
         <button class="btn-secondary" onclick="closeModal('modalImportMap')">Hủy</button>
@@ -633,6 +872,72 @@
   </div>
 
   <!-- Modal 5: Cài đặt hiển thị Bánh răng (Hình 7) -->
+  <div class="modal-backdrop" id="modalAdminKeys">
+    <div class="modal-box" style="max-width:780px;">
+      <div class="modal-head">
+        <h3>🔑 Quản trị key</h3>
+        <button class="btn-mini" onclick="closeModal('modalAdminKeys')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="adminKeysList" style="max-height:260px;overflow:auto;font-size:13px;"></div>
+        <h4 style="margin:14px 0 6px;">Tạo key mới</h4>
+        <div class="form-row">
+          <div class="form-group"><label>Họ và tên</label><input type="text" id="nkName" /></div>
+          <div class="form-group"><label>Số điện thoại / Zalo</label><input type="text" id="nkPhone" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Email</label><input type="text" id="nkEmail" /></div>
+          <div class="form-group"><label>Đơn vị / công ty</label><input type="text" id="nkOrg" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Quyền</label>
+            <select id="nkRole">
+              <option value="ADMIN">Khách admin (toàn quyền công trình)</option>
+              <option value="CHIASE">Khách chỉ xem</option>
+            </select>
+          </div>
+          <div class="form-group"><label>Công trình được phép (cách nhau bằng dấu phẩy)</label><input type="text" id="nkProjects" placeholder="VD: KCN Tuy Phong,NOXH Hàm Kiệm I" /></div>
+        </div>
+        <button class="btn-primary" onclick="createKeyFromForm()">Tạo key</button>
+        <div id="newKeyBox" style="display:none;margin-top:10px;padding:10px;background:#f0fdf4;border-radius:10px;font-size:13px;"></div>
+      </div>
+      <div class="modal-foot"><button class="btn-secondary" onclick="closeModal('modalAdminKeys')">Đóng</button></div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="modalManualParcel">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>✏️ Thông tin thửa vẽ tay</h3>
+        <button class="btn-mini" onclick="closeModal('modalManualParcel')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group"><label>Dự án / Công trình (*)</label><input type="text" id="mpProject" /></div>
+          <div class="form-group"><label>Hạng mục (*)</label><input type="text" id="mpWorkItem" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Số thửa</label><input type="text" id="mpThua" /></div>
+          <div class="form-group"><label>Số tờ</label><input type="text" id="mpTo" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Loại đất</label><input type="text" id="mpLoai" placeholder="VD: CLN, LUC, ONT" /></div>
+          <div class="form-group"><label>Tên chủ hộ</label><input type="text" id="mpOwner" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Số điện thoại</label><input type="text" id="mpPhone" /></div>
+          <div class="form-group"><label>Địa chỉ</label><input type="text" id="mpAddr" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Diện tích nhập tay (m²)</label><input type="number" id="mpAreaManual" min="0" step="0.1" placeholder="Để trống thì dùng diện tích theo hình" /></div>
+          <div class="form-group"><label>Diện tích theo hình vẽ (m²)</label><input type="text" id="mpAreaGeo" readonly style="background:#f1f5f9;" /></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-secondary" onclick="closeModal('modalManualParcel')">Hủy</button>
+        <button class="btn-primary" onclick="saveManualParcel()">Lưu thửa</button>
+      </div>
+    </div>
+  </div>
   <div class="modal-backdrop" id="modalDisplaySettings">
     <div class="modal-box">
       <div class="modal-head">
@@ -658,6 +963,9 @@
           <div class="form-group">
             <label>Màu nền thửa chưa kiểm kê</label>
             <input type="color" id="setDefaultFill" oninput="previewDisplaySettings()" style="width:100%;height:38px;padding:2px;border-radius:8px;cursor:pointer;" />
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-top:6px;font-size:12.5px;">
+              <input type="checkbox" id="setFillTransparent" onchange="previewDisplaySettings()" /> Nền trong suốt (chỉ hiện ranh, dành cho người mắt kém)
+            </label>
           </div>
         </div>
         <div class="form-row">
@@ -784,7 +1092,9 @@
       strokeWidth: 1.5,
       strokeColor: "#1e293b",
       defaultFill: "#94a3b8",
-      showDimEdges: false
+      showDimEdges: false,
+      fillTransparent: false,
+      baseMap: "sat"
     };
 
     let appState = {
@@ -830,6 +1140,8 @@
         maxNativeZoom: 18, maxZoom: 21, attribution: "© Esri Satellite"
       });
       sat.addTo(map);
+      baseLayers = { sat, osm };
+      applyBaseMap(appState.settings.baseMap || "sat");
       // Nếu vệ tinh không tải được ảnh nào, tự chuyển sang bản đồ đường phố
       let satOk = 0, satErr = 0;
       sat.on("tileload", () => { satOk++; });
@@ -841,7 +1153,7 @@
           showToast("⚠️ Không tải được ảnh vệ tinh, đã chuyển sang bản đồ đường phố.");
         }
       });
-      L.control.layers({ "Vệ tinh Esri": sat, "Bản đồ đường phố": osm }, null, { position: "bottomright" }).addTo(map);
+      // Nút chọn nền đã chuyển vào thanh công cụ dưới (ô "Nền")
 
       canvasRenderer = L.canvas({ padding: 0.35 });
       parcelLayerGroup = L.layerGroup().addTo(map);
@@ -903,6 +1215,7 @@
         const p = appState.parcels[i];
         const layer = layerMap.get(p.layerId);
         if (layer && !layer.visible) continue;
+        if (!inScope(p)) continue;
 
         const isSelected = p.id === appState.selectedParcelId;
         const st = p.style || {};
@@ -917,6 +1230,7 @@
           const fillColor = useKml ? st.fillColor : (p.stage === "NONE" ? S.defaultFill : (STAGE_META[p.stage]?.color || S.defaultFill));
           let fillOpacity = useKml ? (st.noFill ? 0 : st.fillOpacity) : layerOpacity;
           if (isSelected) fillOpacity = Math.min(0.85, Math.max(fillOpacity, layerOpacity) + 0.22);
+          if (p.stage === "NONE" && S.fillTransparent && !isSelected && !useKml) fillOpacity = 0;
           const outlineWeight = isSelected ? Math.max(3, S.strokeWidth + 1.5) : S.strokeWidth;
           shape = L.polygon(p.rings, {
             renderer: canvasRenderer,
@@ -964,6 +1278,7 @@
 
         if (!shape) continue;
         shape.on("click", (e) => {
+          if (drawState.active) return;
           L.DomEvent.stopPropagation(e);
           toggleSelectParcel(p.id);
         });
@@ -1090,6 +1405,7 @@
     }
 
     function handleMapCanvasClick(e) {
+      if (drawState.active) { addDrawVertex(e.latlng); return; }
       if (!appState.settings.showTicks) return;
       const clickPt = e.containerPoint;
       const hitRadius = Math.max(10, appState.settings.tickSize / 2 + 5);
@@ -2660,6 +2976,8 @@
       document.getElementById("setLabelFontSize").value = s.labelFontSize;
       document.getElementById("setLabelOffsetX").value = s.labelOffsetX;
       document.getElementById("setShowDimEdges").checked = s.showDimEdges;
+      document.getElementById("setFillTransparent").checked = !!s.fillTransparent;
+      document.querySelectorAll('input[name="setBaseMap"]').forEach(r => { r.checked = r.value === (s.baseMap || "sat"); });
       updateDisplayLabels();
       document.getElementById("modalDisplaySettings").classList.add("open");
     }
@@ -2678,6 +2996,10 @@
       appState.settings.strokeWidth = Number(document.getElementById("setStrokeWidth").value || 1.5);
       appState.settings.strokeColor = document.getElementById("setStrokeColor").value;
       appState.settings.defaultFill = document.getElementById("setDefaultFill").value;
+      appState.settings.fillTransparent = document.getElementById("setFillTransparent").checked;
+      const bmPreview = document.querySelector('input[name="setBaseMap"]:checked');
+      appState.settings.baseMap = bmPreview ? bmPreview.value : "sat";
+      applyBaseMap(appState.settings.baseMap);
       syncControlsFromSettings();
       scheduleRebuild();
     }
@@ -2693,6 +3015,7 @@
         displaySnapshot = null;
         syncControlsFromSettings();
         rebuildMapPolygons();
+        applyBaseMap(appState.settings.baseMap || "sat");
       }
       closeModal("modalDisplaySettings");
     }
@@ -2706,6 +3029,10 @@
       appState.settings.labelFontSize = Math.min(24, Math.max(8, Number(document.getElementById("setLabelFontSize").value || 11)));
       appState.settings.labelOffsetX = Math.min(80, Math.max(6, Number(document.getElementById("setLabelOffsetX").value || 14)));
       appState.settings.showDimEdges = document.getElementById("setShowDimEdges").checked;
+      appState.settings.fillTransparent = document.getElementById("setFillTransparent").checked;
+      const bmSave = document.querySelector('input[name="setBaseMap"]:checked');
+      appState.settings.baseMap = bmSave ? bmSave.value : "sat";
+      applyBaseMap(appState.settings.baseMap);
       // Độ đậm nền áp dụng cho mọi lớp
       appState.layers.forEach(l => l.opacity = appState.settings.fillOpacity);
       displaySnapshot = null;
@@ -2741,6 +3068,10 @@
     // 10. DANH SÁCH HỘ BÊN PHẢI (PHÂN TRANG 30 THỬA/TRANG), KPI & CHỈNH SỬA THỬA
     // =========================================================================
     function getFilteredParcels() {
+      return getFilteredParcelsBase().filter(inScope);
+    }
+
+    function getFilteredParcelsBase() {
       const q = appState.searchQuery.toLowerCase();
       return appState.parcels.filter(p => {
         if (appState.filterProjectScope !== "ALL") {
@@ -3253,10 +3584,14 @@
         gsheetUrl: appState.gsheetUrl,
         gsheetToken: appState.gsheetToken,
         icons: appState.icons,
+        archived: appState.archivedParcels || [],
         gsheetAutoSync: appState.gsheetAutoSync
       };
       return idbSet("state", snapshot)
-        .then(() => { storageWarned = false; })
+        .then(() => {
+          storageWarned = false;
+          scheduleDriveSync();
+        })
         .catch(err => {
           console.error("Lưu dữ liệu thất bại:", err);
           if (!storageWarned) {
@@ -3287,32 +3622,19 @@
       }
       if (!data) return;
       if (Array.isArray(data.layers)) appState.layers = data.layers;
-      if (Array.isArray(data.parcels)) appState.parcels = data.parcels.filter(p => p.geomType !== "LineString");
+      if (Array.isArray(data.parcels)) {
+        appState.parcels = data.parcels.filter(p => !p.geomType || p.geomType === "Polygon");
+        appState.archivedParcels = [
+          ...(Array.isArray(data.archived) ? data.archived : []),
+          ...data.parcels.filter(p => p.geomType && p.geomType !== "Polygon")
+        ];
+      }
       if (data.settings) appState.settings = { ...DEFAULT_SETTINGS, ...data.settings };
       if (data.gsheetUrl) appState.gsheetUrl = data.gsheetUrl;
       if (data.gsheetToken) appState.gsheetToken = data.gsheetToken;
       if (data.icons) appState.icons = data.icons;
       appState.gsheetAutoSync = !!data.gsheetAutoSync;
 
-      // Gỡ MỘT LẦN các lớp dữ liệu KMZ/KML và lớp mẫu đã lưu trong trình duyệt.
-      // Cờ riêng để các lần nạp KMZ/KML sau này không bị gỡ.
-      const PURGE_KEY = "PD_GPMB_PURGE_KMZ_V1";
-      let purgeDone = false;
-      try { purgeDone = !!localStorage.getItem(PURGE_KEY); } catch (e) { /* bỏ qua */ }
-      if (!purgeDone) {
-        const dropIds = new Set(appState.layers
-          .filter(l => ["KMZ/KML", "THỬA DỰNG", "DEMO"].includes(l.sourceType))
-          .map(l => l.id));
-        if (dropIds.size) {
-          appState.layers = appState.layers.filter(l => !dropIds.has(l.id));
-          appState.parcels = appState.parcels.filter(p => !dropIds.has(p.layerId));
-          if (appState.activeLayerId !== "ALL" && !appState.layers.some(l => l.id === appState.activeLayerId)) {
-            appState.activeLayerId = "ALL";
-          }
-          migrated = true;
-        }
-        try { localStorage.setItem(PURGE_KEY, "1"); } catch (e) { /* bỏ qua */ }
-      }
       if (migrated) saveStateToStorage();
     }
     let migrated = false;
@@ -3358,9 +3680,165 @@
       return isFinite(n) ? n : 0;
     }
 
+
+    // =========================================================================
+    // 13. ĐỒNG BỘ TRẠNG THÁI QUA DRIVE (DÙNG CHUNG 1 KEY CHO NHIỀU MÁY) & JSON
+    // =========================================================================
+    let driveSyncTimer = null;
+    let driveSyncInFlight = false;
+    let lastDriveSnapshotHash = "";
+
+    function buildStatePayload() {
+      return {
+        version: "PD GPMB 1.11",
+        updatedAt: new Date().toISOString(),
+        layers: appState.layers,
+        parcels: appState.parcels,
+        settings: appState.settings,
+        gsheetUrl: appState.gsheetUrl,
+        gsheetToken: appState.gsheetToken,
+        icons: appState.icons,
+        archived: appState.archivedParcels || []
+      };
+    }
+
+    function applyImportedOrRemoteState(data, rebuildMap = true) {
+      if (!data || typeof data !== "object") return false;
+      if (Array.isArray(data.layers)) appState.layers = data.layers;
+      if (Array.isArray(data.parcels)) {
+        appState.parcels = data.parcels.filter(p => !p.geomType || p.geomType === "Polygon");
+        appState.archivedParcels = [
+          ...(Array.isArray(data.archived) ? data.archived : []),
+          ...data.parcels.filter(p => p.geomType && p.geomType !== "Polygon")
+        ];
+      }
+      if (data.settings) appState.settings = { ...DEFAULT_SETTINGS, ...data.settings };
+      if (typeof data.gsheetUrl === "string") appState.gsheetUrl = data.gsheetUrl;
+      if (typeof data.gsheetToken === "string") appState.gsheetToken = data.gsheetToken;
+      if (data.icons && typeof data.icons === "object") appState.icons = data.icons;
+
+      saveStateToStorage();
+      if (typeof syncControlsFromSettings === "function") syncControlsFromSettings();
+      if (typeof applyBaseMap === "function") applyBaseMap(appState.settings.baseMap || "sat");
+      if (typeof refreshAllUI === "function" && typeof map !== "undefined" && map) {
+        refreshAllUI(rebuildMap);
+      }
+      return true;
+    }
+
+    function exportStateJson() {
+      closeMainMenu();
+      const payload = buildStatePayload();
+      const jsonStr = JSON.stringify(payload, null, 2);
+      const blob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
+      const a = document.createElement("a");
+      const stamp = new Date().toISOString().slice(0, 10);
+      a.href = URL.createObjectURL(blob);
+      a.download = `PD_GPMB_TrangThai_${stamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      showToast("💾 Đã xuất file trạng thái JSON!");
+    }
+
+    function triggerImportStateJson() {
+      closeMainMenu();
+      const inp = document.getElementById("impStateJsonInput");
+      if (inp) { inp.value = ""; inp.click(); }
+    }
+
+    async function importStateJson(input) {
+      const file = input && input.files && input.files[0];
+      if (!file) return;
+      try {
+        const txt = await file.text();
+        const data = JSON.parse(txt);
+        if (!Array.isArray(data.layers) || !Array.isArray(data.parcels)) {
+          showToast("⚠️ File JSON không đúng cấu trúc trạng thái PD GPMB!");
+          return;
+        }
+        applyImportedOrRemoteState(data, true);
+        if (typeof fitAllParcels === "function") fitAllParcels();
+        showToast(`📂 Đã nhập trạng thái (${data.parcels.length} thửa, ${data.layers.length} lớp) từ JSON!`);
+        if (authEnabled() && authSession && authSession.token) {
+          syncDriveStateNow(true);
+        }
+      } catch (err) {
+        console.error(err);
+        showToast("❌ Lỗi đọc file JSON: " + err.message);
+      }
+    }
+
+    function scheduleDriveSync() {
+      if (!authEnabled() || !authSession || !authSession.token) return;
+      if (authSession.role === "CHIASE") return;
+      clearTimeout(driveSyncTimer);
+      driveSyncTimer = setTimeout(() => syncDriveStateNow(true), 1200);
+    }
+
+    async function syncDriveStateNow(silent = false) {
+      if (!silent) closeMainMenu();
+      if (!authEnabled() || !authSession || !authSession.token) {
+        if (!silent) showToast("⚠️ Cần đăng nhập key có máy chủ xác thực để đồng bộ Drive!");
+        return;
+      }
+      if (driveSyncInFlight) return;
+
+      const payload = buildStatePayload();
+      const serialized = JSON.stringify(payload);
+      if (silent && serialized === lastDriveSnapshotHash) return;
+
+      driveSyncInFlight = true;
+      try {
+        const res = await authPost({
+          action: "saveState",
+          token: authSession.token,
+          state: payload
+        });
+        if (res && res.ok) {
+          lastDriveSnapshotHash = serialized;
+          if (!silent) showToast("☁️ Đã lưu trạng thái hiện hữu lên Google Drive!");
+        } else if (res && AUTH_EXPIRED_CODES.includes(res.code)) {
+          handleAuthError(res);
+        } else if (!silent) {
+          showToast("⚠️ Máy chủ chưa bật lưu Drive hoặc báo lỗi: " + (res && res.code ? res.code : "unknown"));
+        }
+      } catch (err) {
+        if (!silent) showToast("❌ Không kết nối được máy chủ lưu Drive!");
+      } finally {
+        driveSyncInFlight = false;
+      }
+    }
+
+    async function loadDriveStateOnLogin(silent = true) {
+      if (!authEnabled() || !authSession || !authSession.token) return false;
+      try {
+        const res = await authPost({
+          action: "loadState",
+          token: authSession.token
+        });
+        if (res && res.ok && res.state && Array.isArray(res.state.parcels)) {
+          lastDriveSnapshotHash = JSON.stringify(res.state);
+          applyImportedOrRemoteState(res.state, true);
+          if (!silent) showToast("☁️ Đã tải trạng thái mới nhất từ Google Drive!");
+          return true;
+        }
+      } catch (e) {
+        console.error("Không tải được trạng thái từ Drive:", e);
+      }
+      return false;
+    }
+
     function isDemoParcel(p) {
       const l = appState.layers.find(x => x.id === p.layerId);
       return !!l && l.sourceType === "DEMO";
+    }
+
+    function cleanParcelLabelNo(val, fallbackIdx) {
+      let s = String(val ?? "").trim();
+      s = s.replace(/^(?:thua\s+)?(?:polyline|lwpolyline|polygon|line|entity)[_\s#-]*/i, "").trim();
+      if (!s || /^0+$/.test(s)) return String(fallbackIdx || "?");
+      return s;
     }
 
     function formatNumber(n) { return Number(n || 0).toLocaleString("vi-VN"); }
@@ -3368,7 +3846,7 @@
       return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     }
 
-    window.addEventListener("DOMContentLoaded", initApp);
+    
   
     // ===== Điện thoại: ẩn/hiện danh sách thửa để xem bản đồ =====
     function togglePanelPhone() {
@@ -3384,6 +3862,539 @@
       el.textContent = "Đã chọn: " + f.name + " (" + (f.size / 1048576).toFixed(1) + " MB)";
       el.style.color = "#15803d";
     }
+
+    // ===== Máy tính: ẩn/hiện danh sách thửa bên phải =====
+    function togglePanelDesk() {
+      const hidden = document.body.classList.toggle("panel-hidden");
+      const b = document.getElementById("btnPanelDesk");
+      b.textContent = hidden ? "◀" : "▶";
+      b.title = hidden ? "Hiện danh sách" : "Ẩn danh sách";
+    }
+
+    // ===== Thanh lớp: bật/tắt tất cả lớp; zoom về phạm vi đang chọn =====
+    function toggleAllLayers() {
+      const anyOn = appState.layers.some(l => l.visible);
+      appState.layers.forEach(l => { l.visible = !anyOn; });
+      saveStateToStorage();
+      refreshAllUI(true);
+    }
+
+    function zoomToScope() {
+      const scope = appState.filterProjectScope || "ALL";
+      const layerMap = new Map(appState.layers.map(l => [l.id, l]));
+      const b = L.latLngBounds([]);
+      let n = 0;
+      appState.parcels.forEach(p => {
+        const layer = layerMap.get(p.layerId);
+        if (layer && !layer.visible) return;
+        if (scope !== "ALL" && `${p.project}|||${p.workItem}` !== scope) return;
+        if (p.rings && p.rings[0]) { p.rings[0].forEach(pt => { b.extend(pt); n++; }); }
+        else if (p.point) { b.extend(p.point); n++; }
+      });
+      if (!n) { showToast("⚠️ Không có thửa nào trong phạm vi đang chọn"); return; }
+      map.fitBounds(b, { padding: [40, 40] });
+    }
+
+    // ===== Nền bản đồ: Đường phố hoặc Vệ tinh (đổi tức thì, không tải lại trang) =====
+    let baseLayers = null;
+    function applyBaseMap(mode) {
+      if (!baseLayers || !map) return;
+      const want = mode === "osm" ? baseLayers.osm : baseLayers.sat;
+      const other = mode === "osm" ? baseLayers.sat : baseLayers.osm;
+      if (map.hasLayer(other)) map.removeLayer(other);
+      if (!map.hasLayer(want)) want.addTo(map);
+      const bs = document.getElementById("baseSelect");
+      if (bs) bs.value = mode === "osm" ? "osm" : "sat";
+    }
+
+    function setBaseMapSel(mode) {
+      appState.settings.baseMap = mode === "osm" ? "osm" : "sat";
+      applyBaseMap(appState.settings.baseMap);
+      saveStateToStorage();
+    }
+
+    // ===== Vẽ thửa bằng tay =====
+    const drawState = { active: false, pts: [], layer: null };
+    let manualRing = null;
+
+    function startDrawParcel() {
+      if (drawState.active) return;
+      drawState.active = true;
+      drawState.pts = [];
+      drawState.layer = L.layerGroup().addTo(map);
+      map.getContainer().style.cursor = "crosshair";
+      document.getElementById("drawBar").style.display = "flex";
+      renderDraw();
+    }
+
+    function renderDraw() {
+      if (!drawState.layer) return;
+      drawState.layer.clearLayers();
+      drawState.pts.forEach(pt => L.circleMarker(pt, { radius: 4, color: "#ef4444", fillColor: "#ef4444", fillOpacity: 1 }).addTo(drawState.layer));
+      if (drawState.pts.length >= 3) {
+        L.polygon(drawState.pts, { color: "#ef4444", weight: 2, fillOpacity: 0.15 }).addTo(drawState.layer);
+      } else if (drawState.pts.length === 2) {
+        L.polyline(drawState.pts, { color: "#ef4444", weight: 2 }).addTo(drawState.layer);
+      }
+    }
+
+    function addDrawVertex(latlng) {
+      drawState.pts.push([latlng.lat, latlng.lng]);
+      renderDraw();
+    }
+
+    function endDraw() {
+      drawState.active = false;
+      drawState.pts = [];
+      if (drawState.layer) { drawState.layer.clearLayers(); map.removeLayer(drawState.layer); drawState.layer = null; }
+      map.getContainer().style.cursor = "";
+      document.getElementById("drawBar").style.display = "none";
+    }
+
+    function cancelDrawParcel() {
+      endDraw();
+      showToast("Đã hủy vẽ thửa");
+    }
+
+    function finishDrawParcel() {
+      if (drawState.pts.length < 3) { showToast("⚠️ Cần ít nhất 3 đỉnh để tạo thửa"); return; }
+      const ring = drawState.pts.slice();
+      endDraw();
+      openManualParcelModal(ring);
+    }
+
+    function openManualParcelModal(ring) {
+      manualRing = ring;
+      const scope = appState.filterProjectScope;
+      let proj = "", wi = "";
+      if (scope && scope !== "ALL" && scope.includes("|||")) { [proj, wi] = scope.split("|||"); }
+      document.getElementById("mpProject").value = proj;
+      document.getElementById("mpWorkItem").value = wi;
+      ["mpThua", "mpTo", "mpLoai", "mpOwner", "mpPhone", "mpAddr"].forEach(id => { document.getElementById(id).value = ""; });
+      document.getElementById("mpAreaManual").value = "";
+      document.getElementById("mpAreaGeo").value = formatNumber(Math.round(computeGeodesicArea(ring) * 10) / 10);
+      document.getElementById("modalManualParcel").classList.add("open");
+    }
+
+    function saveManualParcel() {
+      const project = document.getElementById("mpProject").value.trim();
+      const workItem = document.getElementById("mpWorkItem").value.trim();
+      if (!project || !workItem) { showToast("⚠️ Vui lòng nhập Dự án và Hạng mục"); return; }
+      if (!manualRing) return;
+      let layer = appState.layers.find(l => l.sourceType === "VẼ TAY" && l.project === project && l.workItem === workItem);
+      if (!layer) {
+        layer = {
+          id: "L_VT_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          name: "Thửa vẽ tay - " + workItem,
+          project, workItem, visible: true,
+          opacity: appState.settings.fillOpacity,
+          sourceType: "VẼ TAY"
+        };
+        appState.layers.push(layer);
+      }
+      const ring = manualRing;
+      appState.parcels.push({
+        id: "VT_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        layerId: layer.id, project, workItem,
+        geomType: "Polygon",
+        sheetNo: document.getElementById("mpTo").value.trim(),
+        parcelNo: document.getElementById("mpThua").value.trim(),
+        landType: document.getElementById("mpLoai").value.trim(),
+        area: (parseFloat(document.getElementById("mpAreaManual").value) > 0)
+          ? parseFloat(document.getElementById("mpAreaManual").value)
+          : Math.round(computeGeodesicArea(ring) * 10) / 10,
+        owner: document.getElementById("mpOwner").value.trim(),
+        address: document.getElementById("mpAddr").value.trim(),
+        phone: document.getElementById("mpPhone").value.trim(),
+        landStatus: "",
+        stage: "NONE", money: 0, paid: false,
+        rings: [ring],
+        centroid: computeInteriorPoint([ring])
+      });
+      manualRing = null;
+      closeModal("modalManualParcel");
+      saveStateToStorage();
+      refreshAllUI(true);
+      showToast("✅ Đã thêm thửa vẽ tay");
+    }
+
+    // ===== Đổi nhanh nền: vệ tinh / đường phố =====
+    function toggleBaseMapQuick() {
+      const next = appState.settings.baseMap === "osm" ? "sat" : "osm";
+      appState.settings.baseMap = next;
+      applyBaseMap(next);
+      saveStateToStorage();
+      showToast(next === "sat" ? "🛰️ Nền: Vệ tinh" : "🗺️ Nền: Đường phố");
+    }
+
+    // ===== Đăng nhập bằng key (hỗ trợ dán link /exec ngay trong khung đăng nhập hoặc qua ?auth=...) =====
+    const DEFAULT_AUTH_URL = "";
+    const AUTH_URL_STORAGE_KEY = "PD_GPMB_AUTH_URL";
+    const SESSION_KEY = "PD_GPMB_SESSION";
+    const AUTH_EXPIRED_CODES = ["expired", "bad_token", "inactive", "no_token"];
+    let authSession = null;   // {token, name, role, projects, isOwner, expiresAt}
+
+    function getAuthUrl() {
+      try {
+        const u = new URL(window.location.href);
+        const qAuth = (u.searchParams.get("auth") || "").trim();
+        if (qAuth && /^https:\/\//i.test(qAuth)) {
+          localStorage.setItem(AUTH_URL_STORAGE_KEY, qAuth);
+          return qAuth;
+        }
+        const saved = (localStorage.getItem(AUTH_URL_STORAGE_KEY) || "").trim();
+        if (saved) return saved;
+      } catch (e) { /* bỏ qua */ }
+      return DEFAULT_AUTH_URL.trim();
+    }
+
+    function authEnabled() { return !!getAuthUrl(); }
+
+    function saveAuthUrlFromLogin() {
+      const inp = document.getElementById("loginAuthUrlInput");
+      const msg = document.getElementById("loginMsg");
+      const val = (inp ? inp.value : "").trim();
+      if (!val) {
+        try { localStorage.removeItem(AUTH_URL_STORAGE_KEY); } catch (e) {}
+        msg.style.color = "#047857";
+        msg.textContent = "Đã xóa liên kết máy chủ key.";
+        return true;
+      }
+      if (!/^https:\/\//i.test(val)) {
+        msg.style.color = "#b91c1c";
+        msg.textContent = "Link Apps Script phải bắt đầu bằng https://";
+        return false;
+      }
+      try { localStorage.setItem(AUTH_URL_STORAGE_KEY, val); } catch (e) {}
+      msg.style.color = "#047857";
+      msg.textContent = "✅ Đã lưu link máy chủ key! Nhập mã key phía trên để đăng nhập.";
+      return true;
+    }
+
+    function copyShareLinkWithAuth() {
+      const url = getAuthUrl() || (document.getElementById("loginAuthUrlInput")?.value || "").trim();
+      const msg = document.getElementById("loginMsg");
+      if (!url || !/^https:\/\//i.test(url)) {
+        msg.style.color = "#b91c1c";
+        msg.textContent = "Hãy dán và lưu link /exec trước khi chép link gửi khách.";
+        return;
+      }
+      const shareUrl = new URL(window.location.href);
+      shareUrl.searchParams.set("auth", url);
+      const finalStr = shareUrl.toString();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(finalStr).then(() => {
+          msg.style.color = "#047857";
+          msg.textContent = "✅ Đã chép link tự gắn máy chủ key! Khách mở link này chỉ cần nhập key.";
+        }).catch(() => {
+          prompt("Sao chép đường link này gửi cho khách:", finalStr);
+        });
+      } else {
+        prompt("Sao chép đường link này gửi cho khách:", finalStr);
+      }
+    }
+
+    function authPost(body) {
+      const targetUrl = getAuthUrl();
+      return fetch(targetUrl, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(body) })
+        .then(r => r.json());
+    }
+
+    function loadAuthSession() {
+      try { authSession = JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch (e) { authSession = null; }
+      if (authSession && new Date(authSession.expiresAt) <= new Date()) clearAuthSession();
+    }
+    function saveAuthSession(s) { authSession = s; localStorage.setItem(SESSION_KEY, JSON.stringify(s)); }
+    function clearAuthSession() { authSession = null; try { localStorage.removeItem(SESSION_KEY); } catch (e) { /* bỏ qua */ } }
+
+    function toggleServerBoxFromLogin() {
+      const box = document.getElementById("loginServerBox");
+      if (!box) return;
+      box.style.display = (box.style.display === "none" || !box.style.display) ? "block" : "none";
+    }
+
+    function downloadClientHtmlWithAuth() {
+      const url = (document.getElementById("loginAuthUrlInput")?.value || "").trim() || getAuthUrl();
+      const msg = document.getElementById("loginMsg");
+      if (!url || !/^https:\/\//i.test(url)) {
+        msg.style.color = "#b91c1c";
+        msg.textContent = "Hãy dán link Apps Script (/exec) trước khi xuất file gửi khách.";
+        return;
+      }
+      saveAuthUrlFromLogin();
+      const fullHtml = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+      const injected = fullHtml.replace(
+        /const DEFAULT_AUTH_URL = "[^"]*";/,
+        `const DEFAULT_AUTH_URL = "${url.replace(/"/g, '\"')}";`
+      );
+      const blob = new Blob([injected], { type: "text/html;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "PD_GPMB_Khach.html";
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      msg.style.color = "#047857";
+      msg.textContent = "✅ Đã xuất file PD_GPMB_Khach.html (khách mở file này chỉ cần nhập key).";
+    }
+
+    function showLoginOverlay(msg) {
+      const curUrl = getAuthUrl();
+      const urlInp = document.getElementById("loginAuthUrlInput");
+      const srvBox = document.getElementById("loginServerBox");
+      if (urlInp) urlInp.value = curUrl;
+      if (srvBox) srvBox.style.display = curUrl ? "none" : "block";
+      const msgEl = document.getElementById("loginMsg");
+      msgEl.style.color = "#b91c1c";
+      msgEl.textContent = msg || "";
+      document.getElementById("loginOverlay").style.display = "flex";
+      document.getElementById("loginClose").style.display = authEnabled() ? "none" : "";
+      setTimeout(() => document.getElementById("loginKeyInput").focus(), 50);
+    }
+    function hideLoginOverlay() { document.getElementById("loginOverlay").style.display = "none"; }
+
+    function authErrorText(code) {
+      const msgs = {
+        not_found: "Key không đúng",
+        inactive: "Key đã bị khóa, liên hệ quản lý",
+        too_many: "Nhập sai quá nhiều lần, thử lại sau ít phút",
+        expired: "Phiên đã hết hạn, vui lòng đăng nhập lại",
+        bad_token: "Phiên không hợp lệ, vui lòng đăng nhập lại",
+        no_token: "Vui lòng đăng nhập",
+        forbidden: "Chỉ chủ hệ thống mới được thực hiện"
+      };
+      return msgs[code] || "Có lỗi, thử lại sau";
+    }
+
+    async function doLogin() {
+      const key = document.getElementById("loginKeyInput").value.trim();
+      const msg = document.getElementById("loginMsg");
+      const typedUrl = (document.getElementById("loginAuthUrlInput")?.value || "").trim();
+      if (typedUrl && typedUrl !== getAuthUrl()) {
+        if (!saveAuthUrlFromLogin()) return;
+      }
+      if (!authEnabled()) {
+        document.getElementById("loginServerBox").open = true;
+        msg.style.color = "#b91c1c";
+        msg.textContent = "Vui lòng dán link Apps Script (/exec) vào mục cấu hình bên dưới.";
+        return;
+      }
+      if (!key) { msg.textContent = "Vui lòng nhập key"; return; }
+      msg.textContent = "Đang kiểm tra key...";
+      let r;
+      try { r = await authPost({ action: "login", key }); }
+      catch (e) { msg.textContent = "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại."; return; }
+      if (!r || !r.ok) { msg.textContent = authErrorText(r && r.code); return; }
+      saveAuthSession({ token: r.token, name: r.name, role: r.role, projects: r.projects || [], isOwner: r.role === "CHU", expiresAt: r.expiresAt });
+      document.getElementById("loginKeyInput").value = "";
+      applyAuthRole();
+      hideLoginOverlay();
+      await loadDriveStateOnLogin(true);
+      showToast("✅ Xin chào " + (r.name || ""));
+    }
+
+    function logoutApp() {
+      clearAuthSession();
+      applyAuthRole();
+      if (typeof closeMainMenu === "function") closeMainMenu();
+      showLoginOverlay("Đã đăng xuất");
+    }
+
+    // Các thao tác làm thay đổi dữ liệu: tài khoản chỉ xem không được dùng
+    const WRITE_FUNCS = ["processMapImport", "processExcelImport", "saveEditParcel", "deleteCurrentOrOpenModal",
+      "deleteByProjectScope", "syncGoogleSheetNow", "saveSheetConfig", "saveManualParcel", "startDrawParcel",
+      "finishDrawParcel", "setSelectedParcelStage", "quickSetStage", "updateSelectedMoney", "saveDisplaySettings"];
+    let authWrapped = false;
+    function wrapWriteFuncs() {
+      if (authWrapped) return;
+      authWrapped = true;
+      WRITE_FUNCS.forEach(name => {
+        const orig = window[name];
+        if (typeof orig !== "function") return;
+        window[name] = function (...args) {
+          if (authSession && authSession.role === "CHIASE") { showToast("🔒 Tài khoản chỉ xem, không được thay đổi dữ liệu"); return; }
+          return orig.apply(this, args);
+        };
+      });
+    }
+
+    
+    function requireLoggedInForAction(actionName) {
+      if (!authEnabled()) return true;
+      if (authSession && authSession.token) return true;
+      showToast("🔑 Vui lòng đăng nhập key để " + (actionName || "lưu và đồng bộ dữ liệu") + "!");
+      showLoginOverlay("Nhập key tài khoản để lưu và đồng bộ dữ liệu trên mọi thiết bị.");
+      return false;
+    }
+
+    const SAVE_PROTECTED_FUNCS = [
+      "processMapImport", "processExcelImport", "saveEditParcel",
+      "deleteCurrentOrOpenModal", "deleteLayerById", "deleteByProjectScope",
+      "syncGoogleSheetNow", "saveSheetConfig", "saveManualParcel",
+      "setSelectedParcelStage", "quickSetStage", "updateSelectedMoney",
+      "saveDisplaySettings", "resetDisplaySettings",
+      "toggleActiveLayerVisible", "toggleShowTicks", "adjustTickSize",
+      "toggleShowLabels", "adjustLabelFontSize", "updateLayerOpacity",
+      "setBaseMapSel", "toggleBaseMapQuick", "toggleAllLayers",
+      "exportExcelSummary", "exportStateJson", "importStateJson",
+      "syncDriveStateNow"
+    ];
+
+    (function installSoftGuestGate() {
+      if (window.__softGuestGateInstalled) return;
+      window.__softGuestGateInstalled = true;
+      SAVE_PROTECTED_FUNCS.forEach(fn => {
+        const orig = window[fn];
+        if (typeof orig !== "function") return;
+        window[fn] = function (...args) {
+          if (authEnabled() && !authSession) {
+            return requireLoggedInForAction("thực hiện thao tác này");
+          }
+          return orig.apply(this, args);
+        };
+      });
+    })();
+
+    function inScope(p) {
+      if (!authEnabled() || !authSession) return true;
+      const pr = authSession.projects || [];
+      if (pr.includes("*")) return true;
+      return pr.includes(p.project);
+    }
+
+    function onKeyHeaderClick() {
+      if (authSession) { logoutApp(); return; }
+      showLoginOverlay();
+    }
+
+    function applyAuthRole() {
+      const s = authSession;
+      const hb = document.getElementById("btnKeyHeader");
+      if (hb) {
+        const nm = s ? (s.name || s.role || "") : "";
+        hb.textContent = s ? ("🔑 " + (nm.length > 12 ? nm.slice(0, 12) + "…" : nm) + " · Thoát") : "🔑 Đăng nhập key";
+      }
+      document.getElementById("ddLogout").style.display = s ? "" : "none";
+      document.getElementById("sessName").textContent = s ? (s.name || s.role) : "";
+      document.getElementById("ddAdminKey").style.display = s && s.isOwner ? "" : "none";
+      document.body.classList.toggle("chia-se", !!(s && s.role === "CHIASE"));
+      wrapWriteFuncs();
+      // Chỉ vẽ lại khi bản đồ đã sẵn sàng (tránh lỗi nếu phiên kiểm tra xong trước khi bản đồ được tạo)
+      if (typeof map !== "undefined" && map && typeof parcelLayerGroup !== "undefined" && parcelLayerGroup && typeof refreshAllUI === "function") refreshAllUI(true);
+    }
+
+    async function authBoot() {
+      if (!authEnabled()) return;     // chế độ cũ: không đăng nhập
+      wrapWriteFuncs();
+      loadAuthSession();
+      if (!authSession) { showLoginOverlay(); return; }
+      let r = null;
+      try { r = await authPost({ action: "session", token: authSession.token }); } catch (e) { r = null; }
+      if (r && r.ok) {
+        saveAuthSession({ ...authSession, name: r.name, role: r.role, projects: r.projects || [], isOwner: !!r.isOwner });
+        applyAuthRole(); hideLoginOverlay(); await loadDriveStateOnLogin(true); return;
+      }
+      if (r && AUTH_EXPIRED_CODES.includes(r.code)) { clearAuthSession(); showLoginOverlay(authErrorText(r.code)); return; }
+      // Mất mạng: dùng phiên đã lưu trên máy
+      applyAuthRole(); hideLoginOverlay();
+    }
+
+    function handleAuthError(r) {
+      if (r && AUTH_EXPIRED_CODES.includes(r.code)) { clearAuthSession(); showLoginOverlay(authErrorText(r.code)); }
+    }
+
+    // ===== Quản trị key (chỉ chủ hệ thống) =====
+    function openAdminKeys() {
+      if (!authSession || !authSession.isOwner) { showToast("Chỉ chủ hệ thống mới quản trị key"); return; }
+      if (typeof closeMainMenu === "function") closeMainMenu();
+      document.getElementById("modalAdminKeys").classList.add("open");
+      loadAdminKeys();
+    }
+
+    async function loadAdminKeys() {
+      const box = document.getElementById("adminKeysList");
+      box.textContent = "Đang tải danh sách...";
+      let r = null;
+      try { r = await authPost({ action: "adminList", token: authSession.token }); } catch (e) { r = null; }
+      if (!r || !r.ok) {
+        box.textContent = "Không tải được danh sách: " + authErrorText(r && r.code);
+        handleAuthError(r);
+        return;
+      }
+      box.textContent = "";
+      const table = document.createElement("table");
+      table.style.cssText = "width:100%;border-collapse:collapse;";
+      const head = document.createElement("tr");
+      ["STT", "Họ tên", "Key", "Quyền", "Công trình", "Trạng thái", ""].forEach(h => {
+        const th = document.createElement("th");
+        th.textContent = h;
+        th.style.cssText = "text-align:left;padding:6px;border-bottom:1px solid #e2e8f0;";
+        head.appendChild(th);
+      });
+      table.appendChild(head);
+      r.keys.forEach(k => {
+        const tr = document.createElement("tr");
+        const cells = [k.id, k.name, k.keyText, k.role, (k.projects || []).join(", "), k.status];
+        cells.forEach(v => {
+          const td = document.createElement("td");
+          td.textContent = v == null ? "" : String(v);
+          td.style.cssText = "padding:6px;border-bottom:1px solid #f1f5f9;word-break:break-all;";
+          tr.appendChild(td);
+        });
+        const act = document.createElement("td");
+        act.style.cssText = "padding:6px;border-bottom:1px solid #f1f5f9;";
+        if (k.role !== "CHU") {
+          const btn = document.createElement("button");
+          const next = k.status === "ACTIVE" ? "LOCKED" : "ACTIVE";
+          btn.textContent = next === "LOCKED" ? "Khóa" : "Mở";
+          btn.style.cssText = "padding:4px 10px;border:none;border-radius:6px;background:#334155;color:#fff;cursor:pointer;";
+          btn.onclick = () => setKeyStatus(k.id, next);
+          act.appendChild(btn);
+        }
+        tr.appendChild(act);
+        table.appendChild(tr);
+      });
+      box.appendChild(table);
+    }
+
+    async function setKeyStatus(id, status) {
+      let r = null;
+      try { r = await authPost({ action: "adminSetStatus", token: authSession.token, id, status }); } catch (e) { r = null; }
+      if (!r || !r.ok) { showToast("❌ " + authErrorText(r && r.code)); handleAuthError(r); return; }
+      showToast(status === "LOCKED" ? "🔒 Đã khóa key" : "🔓 Đã mở key");
+      loadAdminKeys();
+    }
+
+    async function createKeyFromForm() {
+      const data = {
+        name: document.getElementById("nkName").value.trim(),
+        phone: document.getElementById("nkPhone").value.trim(),
+        email: document.getElementById("nkEmail").value.trim(),
+        org: document.getElementById("nkOrg").value.trim(),
+        role: document.getElementById("nkRole").value,
+        projects: document.getElementById("nkProjects").value.trim()
+      };
+      if (!data.name || !data.projects) { showToast("⚠️ Nhập họ tên và công trình được phép"); return; }
+      let r = null;
+      try { r = await authPost({ action: "adminCreate", token: authSession.token, data }); } catch (e) { r = null; }
+      if (!r || !r.ok) { showToast("❌ " + authErrorText(r && r.code)); handleAuthError(r); return; }
+      const box = document.getElementById("newKeyBox");
+      box.style.display = "block";
+      box.textContent = "Key mới cho " + data.name + ": " + r.key + "  (đã lưu trong sheet KEY, gửi cho khách)";
+      ["nkName", "nkPhone", "nkEmail", "nkOrg", "nkProjects"].forEach(id => { document.getElementById(id).value = ""; });
+      loadAdminKeys();
+    }
+
+    
+    setInterval(() => {
+      if (typeof authEnabled === "function" && authEnabled() && typeof authSession !== "undefined" && authSession && authSession.token) {
+        if (typeof loadDriveStateOnLogin === "function") {
+          loadDriveStateOnLogin(true);
+        }
+      }
+    }, 45000);
+
+    window.addEventListener("DOMContentLoaded", async () => { await initApp(); await authBoot(); });
 </script>
 </body>
 </html>
