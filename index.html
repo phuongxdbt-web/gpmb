@@ -879,6 +879,18 @@
         <button class="btn-mini" onclick="closeModal('modalAdminKeys')">✕</button>
       </div>
       <div class="modal-body">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;background:#f1f5f9;border-radius:10px;border:1px solid #cbd5e1;">
+          <button type="button" class="btn-secondary" onclick="toggleAdminServerBox()">⚙️ Cấu hình link /exec</button>
+          <button type="button" class="btn-primary" onclick="syncDriveStateNow(false)">☁️ Đồng bộ Drive ngay</button>
+          <button type="button" class="btn-secondary" onclick="loadAdminKeys()">🔄 Tải lại danh sách</button>
+        </div>
+        <div id="adminServerBox" style="display:none;padding:10px;border:1px dashed #94a3b8;border-radius:10px;background:#f8fafc;">
+          <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;">Liên kết Apps Script Web App (/exec):</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input id="adminAuthUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1;min-width:240px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12.5px;" />
+            <button type="button" class="btn-primary" onclick="saveAuthUrlFromAdmin()">💾 Lưu liên kết</button>
+          </div>
+        </div>
         <div id="adminKeysList" style="max-height:260px;overflow:auto;font-size:13px;"></div>
         <h4 style="margin:14px 0 6px;">Tạo key mới</h4>
         <div class="form-row">
@@ -4123,10 +4135,20 @@
       }
       saveAuthUrlFromLogin();
       const fullHtml = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
-      const injected = fullHtml.replace(
-        /const DEFAULT_AUTH_URL = "[^"]*";/,
-        `const DEFAULT_AUTH_URL = "${url.replace(/"/g, '\"')}";`
-      );
+      const injected = fullHtml
+        .replace(
+          /const DEFAULT_AUTH_URL = "[^"]*";/,
+          `const DEFAULT_AUTH_URL = "${url.replace(/"/g, '\"')}";
+    window.__IS_CLIENT_BUILD__ = true;`
+        )
+        .replace(
+          'id="btnServerToggle" type="button"',
+          'id="btnServerToggle" type="button" style="display:none!important"'
+        )
+        .replace(
+          'id="loginServerBox" style="display:none;',
+          'id="loginServerBox" style="display:none!important;'
+        );
       const blob = new Blob([injected], { type: "text/html;charset=utf-8" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
@@ -4141,11 +4163,12 @@
     function showLoginOverlay(msg) {
       const curUrl = getAuthUrl();
       const isOwner = !!(authSession && (authSession.isOwner || authSession.role === "CHU"));
+      const isClientBuild = !!window.__IS_CLIENT_BUILD__;
       const urlInp = document.getElementById("loginAuthUrlInput");
       const srvBox = document.getElementById("loginServerBox");
       const srvBtn = document.getElementById("btnServerToggle");
       if (urlInp) urlInp.value = curUrl;
-      if (srvBtn) srvBtn.style.display = isOwner ? "" : "none";
+      if (srvBtn) srvBtn.style.display = (!isClientBuild && isOwner) ? "" : "none";
       if (srvBox) srvBox.style.display = "none";
       const msgEl = document.getElementById("loginMsg");
       msgEl.style.color = "#b91c1c";
@@ -4270,7 +4293,14 @@
     }
 
     function onKeyHeaderClick() {
-      if (authSession) { logoutApp(); return; }
+      if (authSession) {
+        if (authSession.isOwner || authSession.role === "CHU") {
+          openAdminKeys();
+        } else {
+          showLoginOverlay();
+        }
+        return;
+      }
       showLoginOverlay();
     }
 
@@ -4280,15 +4310,16 @@
       const hb = document.getElementById("btnKeyHeader");
       if (hb) {
         const nm = s ? (s.name || s.role || "") : "";
-        hb.textContent = s ? ("🔑 " + (nm.length > 12 ? nm.slice(0, 12) + "…" : nm) + " · Thoát") : "🔑 Đăng nhập key";
+        hb.textContent = s ? ("🔑 " + (nm.length > 14 ? nm.slice(0, 14) + "…" : nm)) : "🔑 Đăng nhập key";
       }
       document.getElementById("ddLogout").style.display = s ? "" : "none";
       document.getElementById("sessName").textContent = s ? (s.name || s.role) : "";
       document.getElementById("ddAdminKey").style.display = isOwner ? "" : "none";
       const srvBtn = document.getElementById("btnServerToggle");
       const srvBox = document.getElementById("loginServerBox");
-      if (srvBtn) srvBtn.style.display = isOwner ? "" : "none";
-      if (srvBox && !isOwner) srvBox.style.display = "none";
+      const isClientBuild = !!window.__IS_CLIENT_BUILD__;
+      if (srvBtn) srvBtn.style.display = (!isClientBuild && isOwner) ? "" : "none";
+      if (srvBox && (isClientBuild || !isOwner)) srvBox.style.display = "none";
       document.body.classList.toggle("chia-se", !!(s && s.role === "CHIASE"));
       wrapWriteFuncs();
       // Chỉ vẽ lại khi bản đồ đã sẵn sàng (tránh lỗi nếu phiên kiểm tra xong trước khi bản đồ được tạo)
@@ -4316,6 +4347,31 @@
     }
 
     // ===== Quản trị key (chỉ chủ hệ thống) =====
+    
+    function toggleAdminServerBox() {
+      const box = document.getElementById("adminServerBox");
+      const inp = document.getElementById("adminAuthUrlInput");
+      if (inp) inp.value = getAuthUrl();
+      if (box) box.style.display = (box.style.display === "none" || !box.style.display) ? "block" : "none";
+    }
+
+    function saveAuthUrlFromAdmin() {
+      const inp = document.getElementById("adminAuthUrlInput");
+      const val = (inp ? inp.value : "").trim();
+      if (!val) {
+        try { localStorage.removeItem(AUTH_URL_STORAGE_KEY); } catch (e) {}
+        showToast("Đã xóa liên kết máy chủ key.");
+        return;
+      }
+      if (!/^https:\/\//i.test(val)) {
+        showToast("⚠️ Link Apps Script phải bắt đầu bằng https://");
+        return;
+      }
+      try { localStorage.setItem(AUTH_URL_STORAGE_KEY, val); } catch (e) {}
+      showToast("✅ Đã lưu link máy chủ key!");
+      loadAdminKeys();
+    }
+
     function openAdminKeys() {
       if (!authSession || !authSession.isOwner) { showToast("Chỉ chủ hệ thống mới quản trị key"); return; }
       if (typeof closeMainMenu === "function") closeMainMenu();
