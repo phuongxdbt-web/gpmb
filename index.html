@@ -531,7 +531,7 @@
     <div style="background:#fff;border-radius:16px;padding:24px;max-width:390px;width:100%;box-shadow:0 20px 40px rgba(0,0,0,.4);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
         <h3 style="margin:0;font-size:18px;">🔑 Đăng nhập PD GPMB</h3>
-        <button type="button" onclick="toggleServerBoxFromLogin()" style="background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;padding:4px 8px;font-size:11.5px;font-weight:700;color:#334155;cursor:pointer;">⚙️ Máy chủ</button>
+        <button id="btnServerToggle" type="button" onclick="toggleServerBoxFromLogin()" style="background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;padding:4px 8px;font-size:11.5px;font-weight:700;color:#334155;cursor:pointer;">⚙️ Máy chủ</button>
       </div>
       <div style="font-size:13px;color:#475569;margin-bottom:14px;">Bước 1: Dán key được cấp → Bước 2: Bấm <b>Đăng nhập</b>.</div>
       <input id="loginKeyInput" type="text" autocomplete="off" placeholder="Dán mã key của bạn vào đây..." style="width:100%;padding:12px;border:1.5px solid #93c5fd;border-radius:10px;font-size:15px;font-weight:600;box-sizing:border-box;" onkeydown="if(event.key==='Enter')doLogin()" />
@@ -4140,10 +4140,13 @@
 
     function showLoginOverlay(msg) {
       const curUrl = getAuthUrl();
+      const isOwner = !!(authSession && (authSession.isOwner || authSession.role === "CHU"));
       const urlInp = document.getElementById("loginAuthUrlInput");
       const srvBox = document.getElementById("loginServerBox");
+      const srvBtn = document.getElementById("btnServerToggle");
       if (urlInp) urlInp.value = curUrl;
-      if (srvBox) srvBox.style.display = curUrl ? "none" : "block";
+      if (srvBtn) srvBtn.style.display = isOwner ? "" : "none";
+      if (srvBox) srvBox.style.display = "none";
       const msgEl = document.getElementById("loginMsg");
       msgEl.style.color = "#b91c1c";
       msgEl.textContent = msg || "";
@@ -4174,9 +4177,10 @@
         if (!saveAuthUrlFromLogin()) return;
       }
       if (!authEnabled()) {
-        document.getElementById("loginServerBox").open = true;
+        const srvBox = document.getElementById("loginServerBox");
+        if (srvBox) srvBox.style.display = "block";
         msg.style.color = "#b91c1c";
-        msg.textContent = "Vui lòng dán link Apps Script (/exec) vào mục cấu hình bên dưới.";
+        msg.textContent = "Chưa có liên kết máy chủ xác thực. Vui lòng bấm ⚙️ Máy chủ để cấu hình.";
         return;
       }
       if (!key) { msg.textContent = "Vui lòng nhập key"; return; }
@@ -4269,6 +4273,7 @@
 
     function applyAuthRole() {
       const s = authSession;
+      const isOwner = !!(s && (s.isOwner || s.role === "CHU"));
       const hb = document.getElementById("btnKeyHeader");
       if (hb) {
         const nm = s ? (s.name || s.role || "") : "";
@@ -4276,7 +4281,11 @@
       }
       document.getElementById("ddLogout").style.display = s ? "" : "none";
       document.getElementById("sessName").textContent = s ? (s.name || s.role) : "";
-      document.getElementById("ddAdminKey").style.display = s && s.isOwner ? "" : "none";
+      document.getElementById("ddAdminKey").style.display = isOwner ? "" : "none";
+      const srvBtn = document.getElementById("btnServerToggle");
+      const srvBox = document.getElementById("loginServerBox");
+      if (srvBtn) srvBtn.style.display = isOwner ? "" : "none";
+      if (srvBox && !isOwner) srvBox.style.display = "none";
       document.body.classList.toggle("chia-se", !!(s && s.role === "CHIASE"));
       wrapWriteFuncs();
       // Chỉ vẽ lại khi bản đồ đã sẵn sàng (tránh lỗi nếu phiên kiểm tra xong trước khi bản đồ được tạo)
