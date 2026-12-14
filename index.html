@@ -493,6 +493,63 @@
       text-overflow: ellipsis !important;
     }
 
+  
+    /* ===== Khắc phục hiển thị điện thoại: ẩn nhãn Leaflet giữa màn hình & không tràn thanh KPI ===== */
+    .leaflet-control-attribution {
+      font-size: 9px !important;
+      background: rgba(255, 255, 255, 0.55) !important;
+      padding: 1px 5px !important;
+      border-radius: 4px 0 0 0 !important;
+    }
+    @media (max-width: 768px) {
+      .leaflet-bottom.leaflet-right {
+        bottom: 2px !important;
+        right: 2px !important;
+        z-index: 410 !important;
+      }
+      .leaflet-control-attribution {
+        display: none !important;
+      }
+      #appHeader {
+        height: auto !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        padding: 6px 52px 6px 8px !important;
+        gap: 6px !important;
+      }
+      #appHeader > .ah-brand {
+        height: 36px !important;
+      }
+      #appHeader > .ah-right {
+        height: 32px !important;
+        margin: 0 !important;
+      }
+      #appHeader #kpiBar {
+        position: static !important;
+        flex: 0 0 100% !important;
+        width: 100% !important;
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 5px !important;
+        margin: 2px 0 0 0 !important;
+      }
+      .top-menu-wrap {
+        top: 6px !important;
+        right: 8px !important;
+        z-index: 650 !important;
+      }
+      .left-rail {
+        top: 148px !important;
+      }
+      .layer-bar {
+        top: 148px !important;
+      }
+      .parcel-popup {
+        top: 148px !important;
+      }
+    }
+
   </style>
 </head>
 <body>
@@ -1145,7 +1202,7 @@
         preferCanvas: true
       });
 
-      const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      const osm = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
         maxNativeZoom: 19, maxZoom: 21, attribution: "© OpenStreetMap"
       });
       const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
@@ -4040,7 +4097,7 @@
     }
 
     // ===== Đăng nhập bằng key (hỗ trợ dán link /exec ngay trong khung đăng nhập hoặc qua ?auth=...) =====
-    const DEFAULT_AUTH_URL = "";
+    const DEFAULT_AUTH_URL = "https://script.google.com/macros/s/AKfycbxl6bGnj1Qeox3VNXf4JndYcT44EprfUlHTIo1sEq2UItjJDuLUFLH_PK6ljVyjz5UU/exec";
     const AUTH_URL_STORAGE_KEY = "PD_GPMB_AUTH_URL";
     const SESSION_KEY = "PD_GPMB_SESSION";
     const AUTH_EXPIRED_CODES = ["expired", "bad_token", "inactive", "no_token"];
@@ -4199,8 +4256,13 @@
       const key = document.getElementById("loginKeyInput").value.trim();
       const msg = document.getElementById("loginMsg");
       const typedUrl = (document.getElementById("loginAuthUrlInput")?.value || "").trim();
-      if (typedUrl && typedUrl !== getAuthUrl()) {
-        if (!saveAuthUrlFromLogin()) return;
+      if (typedUrl) {
+        if (!/^https:\/\//i.test(typedUrl)) {
+          msg.style.color = "#b91c1c";
+          msg.textContent = "Link Apps Script phải bắt đầu bằng https://";
+          return;
+        }
+        try { localStorage.setItem(AUTH_URL_STORAGE_KEY, typedUrl); } catch (e) {}
       }
       if (!authEnabled()) {
         const srvBox = document.getElementById("loginServerBox");
