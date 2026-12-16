@@ -723,6 +723,13 @@
       <button class="lb-step-btn" title="Cài đặt hiển thị chi tiết" onclick="openDisplaySettingsModal()">⚙️</button>
     </div>
     <div class="lb-sep"></div>
+    <div class="lb-group" title="Bật/tắt từng lớp tiến độ để xem khu vực đã thực hiện">
+      <button type="button" id="btnEyeKiemKe" class="btn-mini" style="display:inline-flex;align-items:center;gap:3px;padding:3px 7px;" onclick="toggleStageLayerEye('KIEM_KE')" title="Bật/tắt lớp Kiểm kê">👁️ Kiểm kê</button>
+      <button type="button" id="btnEyeDuyetPA" class="btn-mini" style="display:inline-flex;align-items:center;gap:3px;padding:3px 7px;" onclick="toggleStageLayerEye('DUYET_PA')" title="Bật/tắt lớp Phê duyệt PA">👁️ Duyệt PA</button>
+      <button type="button" id="btnEyeChiTra" class="btn-mini" style="display:inline-flex;align-items:center;gap:3px;padding:3px 7px;" onclick="toggleStageLayerEye('CHI_TRA')" title="Bật/tắt lớp Chi trả">👁️ Chi trả</button>
+      <button type="button" id="btnEyeGiaoMB" class="btn-mini" style="display:inline-flex;align-items:center;gap:3px;padding:3px 7px;" onclick="toggleStageLayerEye('GIAO_MB')" title="Bật/tắt lớp Giao mặt bằng">👁️ Giao MB</button>
+    </div>
+    <div class="lb-sep"></div>
     <div class="lb-group" style="display:flex;align-items:center;gap:6px;"><span style="font-size:12.5px;font-weight:700;">Nền:</span><select id="baseSelect" onchange="setBaseMapSel(this.value)" style="padding:4px 6px;border-radius:8px;border:1px solid #cbd5e1;"><option value="sat">Vệ tinh</option><option value="osm">Đường phố</option></select></div>
     <div class="lb-sep"></div>
     <div class="lb-group">
@@ -1164,7 +1171,8 @@
       defaultFill: "#94a3b8",
       showDimEdges: false,
       fillTransparent: false,
-      baseMap: "sat"
+      baseMap: "sat",
+      visibleStages: { KIEM_KE: true, DUYET_PA: true, CHI_TRA: true, GIAO_MB: true }
     };
 
     let appState = {
@@ -1274,6 +1282,58 @@
 
     function isPolygonFeature(p) { return !p.geomType || p.geomType === "Polygon"; }
 
+    
+    function getStageVisibilityMap() {
+      if (!appState.settings.visibleStages) {
+        appState.settings.visibleStages = { ...DEFAULT_SETTINGS.visibleStages };
+      }
+      return appState.settings.visibleStages;
+    }
+
+    function isStageVisibleOnMap(stage) {
+      if (!stage || stage === "NONE") return true;
+      const vs = getStageVisibilityMap();
+      return vs[stage] !== false;
+    }
+
+    function toggleStageLayerEye(stage) {
+      const vs = getStageVisibilityMap();
+      vs[stage] = !(vs[stage] !== false);
+      if (appState.selectedParcelId) {
+        const sel = appState.parcels.find(p => p.id === appState.selectedParcelId);
+        if (sel && sel.stage === stage && vs[stage] === false) {
+          appState.selectedParcelId = null;
+          const pp = document.getElementById("parcelPopup");
+          if (pp) pp.classList.remove("open");
+        }
+      }
+      syncStageEyeButtons();
+      saveStateToStorage();
+      rebuildMapPolygons();
+      const lbl = STAGE_META[stage]?.label || stage;
+      showToast((vs[stage] ? "👁️ Đã bật lớp: " : "🙈 Đã tắt lớp: ") + lbl);
+    }
+
+    function syncStageEyeButtons() {
+      const vs = getStageVisibilityMap();
+      const defs = [
+        ["btnEyeKiemKe", "KIEM_KE", "#f59e0b"],
+        ["btnEyeDuyetPA", "DUYET_PA", "#3b82f6"],
+        ["btnEyeChiTra", "CHI_TRA", "#8b5cf6"],
+        ["btnEyeGiaoMB", "GIAO_MB", "#10b981"]
+      ];
+      defs.forEach(([btnId, stKey, col]) => {
+        const btn = document.getElementById(btnId);
+        if (!btn) return;
+        const on = vs[stKey] !== false;
+        btn.style.opacity = on ? "1" : "0.42";
+        btn.style.background = on ? "#ffffff" : "#f1f5f9";
+        btn.style.borderColor = on ? col : "#cbd5e1";
+        btn.style.color = on ? "#0f172a" : "#64748b";
+        btn.style.textDecoration = on ? "none" : "line-through";
+      });
+    }
+
     function rebuildMapPolygons() {
       parcelLayerGroup.clearLayers();
       polygonRefs.clear();
@@ -1285,6 +1345,7 @@
         const p = appState.parcels[i];
         const layer = layerMap.get(p.layerId);
         if (layer && !layer.visible) continue;
+        if (!isStageVisibleOnMap(p.stage)) continue;
         if (!inScope(p)) continue;
 
         const isSelected = p.id === appState.selectedParcelId;
@@ -1377,6 +1438,7 @@
         const p = appState.parcels[i];
         const layer = layerMap.get(p.layerId);
         if (layer && !layer.visible) continue;
+        if (!isStageVisibleOnMap(p.stage)) continue;
         if (!p.centroid) continue;
 
         const pt0 = map.latLngToContainerPoint(p.centroid);
@@ -1488,6 +1550,7 @@
         const p = appState.parcels[i];
         const layer = layerMap.get(p.layerId);
         if (layer && !layer.visible) continue;
+        if (!isStageVisibleOnMap(p.stage)) continue;
         if (!p.centroid) continue;
         const pt = anchorPx(p, map.latLngToContainerPoint(p.centroid), appState.settings.tickSize / 2);
         const d = Math.hypot(pt.x - clickPt.x, pt.y - clickPt.y);
@@ -3142,6 +3205,7 @@
 
     function syncControlsFromSettings() {
       const s = appState.settings;
+      syncStageEyeButtons();
       document.getElementById("chkShowTicks").checked = s.showTicks;
       document.getElementById("lblTickSize").textContent = s.tickSize + "px";
       document.getElementById("chkShowLabels").checked = s.showLabels;
@@ -3715,7 +3779,13 @@
           ...data.parcels.filter(p => p.geomType && p.geomType !== "Polygon")
         ];
       }
-      if (data.settings) appState.settings = { ...DEFAULT_SETTINGS, ...data.settings };
+      if (data.settings) {
+        appState.settings = {
+          ...DEFAULT_SETTINGS,
+          ...data.settings,
+          visibleStages: { ...DEFAULT_SETTINGS.visibleStages, ...(data.settings.visibleStages || {}) }
+        };
+      }
       if (data.gsheetUrl) appState.gsheetUrl = data.gsheetUrl;
       if (data.gsheetToken) appState.gsheetToken = data.gsheetToken;
       if (data.icons) appState.icons = data.icons;
@@ -3798,7 +3868,13 @@
           ...data.parcels.filter(p => p.geomType && p.geomType !== "Polygon")
         ];
       }
-      if (data.settings) appState.settings = { ...DEFAULT_SETTINGS, ...data.settings };
+      if (data.settings) {
+        appState.settings = {
+          ...DEFAULT_SETTINGS,
+          ...data.settings,
+          visibleStages: { ...DEFAULT_SETTINGS.visibleStages, ...(data.settings.visibleStages || {}) }
+        };
+      }
       if (typeof data.gsheetUrl === "string") appState.gsheetUrl = data.gsheetUrl;
       if (typeof data.gsheetToken === "string") appState.gsheetToken = data.gsheetToken;
       if (data.icons && typeof data.icons === "object") appState.icons = data.icons;
