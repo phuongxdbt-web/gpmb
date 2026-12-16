@@ -624,6 +624,7 @@
     <button class="btn-main-menu" onclick="toggleMainMenu()">☰</button>
     <div class="dropdown-menu" id="mainDropdown">
       <button class="dd-item" onclick="openImportMapModal()">🗺️ Nạp bản đồ KMZ / KML / DXF</button>
+      <button class="dd-item" onclick="openImportInfraModal()">🏗️ Nạp Hạ tầng kỹ thuật (Đường / Ranh)</button>
       <button class="dd-item" onclick="openImportExcelModal()">📊 Nạp Excel danh sách hộ đền bù</button>
       <button class="dd-item" onclick="exportExcelSummary()">📥 Xuất Excel thống kê tình trạng</button>
       <div class="dd-sep"></div>
@@ -645,6 +646,7 @@
     <button class="rail-btn" title="Thu nhỏ" onclick="map.zoomOut()">−</button>
     <button class="rail-btn" title="Toàn cảnh dự án" onclick="fitAllParcels()">⤢</button>
     <button class="rail-btn" title="Nạp bản đồ KMZ/KML/DXF" onclick="openImportMapModal()">🗺️</button>
+    <button class="rail-btn" title="Nạp Hạ tầng kỹ thuật (Đường giao thông / Ranh dự án)" onclick="openImportInfraModal()">🏗️</button>
     <button class="rail-btn" id="btnBaseQuick" title="Đổi nhanh nền: vệ tinh / đường phố" onclick="toggleBaseMapQuick()">🛰️</button>
     <button class="rail-btn" title="Nạp Excel hộ đền bù" onclick="openImportExcelModal()">📊</button>
     <button class="rail-btn" title="Vẽ thửa bằng tay" onclick="startDrawParcel()">✏️</button>
@@ -695,6 +697,7 @@
       <label style="display:flex;align-items:center;gap:3px;cursor:pointer;" title="Bật/tắt hiển thị lớp">
         <input type="checkbox" id="chkLayerVisible" checked onchange="toggleActiveLayerVisible()" /> Hiện
       </label>
+      <input type="color" id="layerColorPicker" value="#94a3b8" title="Đổi màu của lớp đang chọn (hoặc tất cả lớp)" style="width:26px;height:24px;padding:1px;border:1px solid #cbd5e1;border-radius:6px;cursor:pointer;" oninput="onChangeLayerColor(this.value)" />
       <button class="btn-del-layer" title="Xóa lớp đang chọn hoặc xóa theo dự án/hạng mục" onclick="deleteCurrentOrOpenModal()">🗑️ Xóa</button>
     </div>
     <div class="lb-sep"></div>
@@ -771,6 +774,40 @@
   </div>
 
   <!-- Modal 1: Nạp bản đồ KMZ / KML / DXF -->
+  
+  <!-- Modal Nạp Hạ tầng kỹ thuật (Đường giao thông / Ranh dự án) -->
+  <div class="modal-backdrop" id="modalImportInfra">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>🏗️ Nạp Hạ tầng kỹ thuật (Đường giao thông / Ranh dự án)</h3>
+        <button class="btn-mini" onclick="closeModal('modalImportInfra')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="background:#fff7ed;border:1px solid #fed7aa;padding:8px 10px;border-radius:8px;font-size:12px;color:#9a3412;">
+          Dùng riêng cho tuyến đường giao thông / hạ tầng kỹ thuật / ranh dự án không có text hoặc không có số thửa: <strong>không tự sinh số thửa</strong>, <strong>không tạo nút tick thửa</strong> và <strong>không tính vào thống kê / KPI thửa đền bù</strong>.
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Tên dự án / Công trình (*)</label>
+            <input type="text" id="impInfraProject" placeholder="VD: KCN Tuy Phong" />
+          </div>
+          <div class="form-group">
+            <label>Hạng mục hạ tầng (*)</label>
+            <input type="text" id="impInfraWorkItem" placeholder="VD: Đường giao thông / Ranh GĐ1" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Chọn tệp hạ tầng (.kmz, .kml)</label>
+          <input type="file" id="impInfraFile" accept=".kmz,.kml,*/*" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-secondary" onclick="closeModal('modalImportInfra')">Hủy</button>
+        <button class="btn-primary" onclick="processInfraImport()">Nạp Hạ tầng</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="modalImportMap">
     <div class="modal-box">
       <div class="modal-head">
@@ -1280,6 +1317,18 @@
     // =========================================================================
     const polygonRefs = new Map();
 
+    
+    function isInfraItem(p) {
+      if (!p) return false;
+      if (p.sourceType === "HA_TANG") return true;
+      const l = appState.layers.find(x => x.id === p.layerId);
+      return !!(l && l.sourceType === "HA_TANG");
+    }
+
+    function isClearanceParcel(p) {
+      return !isInfraItem(p);
+    }
+
     function isPolygonFeature(p) { return !p.geomType || p.geomType === "Polygon"; }
 
     
@@ -1334,6 +1383,20 @@
       });
     }
 
+    
+    function onChangeLayerColor(hexColor) {
+      if (!hexColor) return;
+      if (appState.activeLayerId === "ALL") {
+        appState.settings.defaultFill = hexColor;
+        appState.layers.forEach(l => { l.color = hexColor; });
+      } else {
+        const layer = appState.layers.find(l => l.id === appState.activeLayerId);
+        if (layer) layer.color = hexColor;
+      }
+      scheduleSave();
+      scheduleRebuild();
+    }
+
     function rebuildMapPolygons() {
       parcelLayerGroup.clearLayers();
       polygonRefs.clear();
@@ -1356,9 +1419,11 @@
 
         if (geomType === "Polygon") {
           if (!p.rings || p.rings.length === 0) continue;
-          // Chưa có tiến độ: dùng màu gốc của file (như Google Earth). Có tiến độ: dùng màu tiến độ.
-          const useKml = p.stage === "NONE" && !!st.fillColor;
-          const fillColor = useKml ? st.fillColor : (p.stage === "NONE" ? S.defaultFill : (STAGE_META[p.stage]?.color || S.defaultFill));
+          // Nếu lớp có màu tùy chỉnh thì ưu tiên màu lớp khi chưa có tiến độ; ngược lại dùng màu file/tiến độ
+          const layerCustomCol = layer && layer.color ? layer.color : null;
+          const useKml = !layerCustomCol && p.stage === "NONE" && !!st.fillColor;
+          const baseNoneCol = layerCustomCol || S.defaultFill;
+          const fillColor = useKml ? st.fillColor : (p.stage === "NONE" ? baseNoneCol : (STAGE_META[p.stage]?.color || baseNoneCol));
           let fillOpacity = useKml ? (st.noFill ? 0 : st.fillOpacity) : layerOpacity;
           if (isSelected) fillOpacity = Math.min(0.85, Math.max(fillOpacity, layerOpacity) + 0.22);
           if (p.stage === "NONE" && S.fillTransparent && !isSelected && !useKml) fillOpacity = 0;
@@ -1374,11 +1439,14 @@
           });
         } else if (geomType === "LineString") {
           if (!p.lines || p.lines.length === 0) continue;
+          const layerLineCol = layer && layer.color ? layer.color : null;
+          const defaultLineCol = layerLineCol || (isInfraItem(p) ? "#f97316" : "#fde047");
+          const defaultLineWt = isInfraItem(p) ? 3 : 1.5;
           shape = L.polyline(p.lines, {
             renderer: canvasRenderer,
-            color: isSelected ? "#ef4444" : (st.lineColor || "#fde047"),
-            weight: isSelected ? Math.max(3, (st.lineWidth || 1) + 1.5) : (st.lineWidth || 1),
-            opacity: isSelected ? 1 : (st.lineOpacity ?? 1),
+            color: isSelected ? "#ef4444" : (layerLineCol || st.lineColor || defaultLineCol),
+            weight: isSelected ? Math.max(4, (st.lineWidth || defaultLineWt) + 1.5) : Math.max(defaultLineWt, st.lineWidth || defaultLineWt),
+            opacity: isSelected ? 1 : (st.lineOpacity ?? 0.95),
             interactive: true
           });
         } else if (geomType === "Point") {
@@ -1439,6 +1507,7 @@
         const layer = layerMap.get(p.layerId);
         if (layer && !layer.visible) continue;
         if (!isStageVisibleOnMap(p.stage)) continue;
+        if ((p.geomType || "Polygon") === "LineString") continue;
         if (!p.centroid) continue;
 
         const pt0 = map.latLngToContainerPoint(p.centroid);
@@ -1551,6 +1620,7 @@
         const layer = layerMap.get(p.layerId);
         if (layer && !layer.visible) continue;
         if (!isStageVisibleOnMap(p.stage)) continue;
+        if ((p.geomType || "Polygon") === "LineString") continue;
         if (!p.centroid) continue;
         const pt = anchorPx(p, map.latLngToContainerPoint(p.centroid), appState.settings.tickSize / 2);
         const d = Math.hypot(pt.x - clickPt.x, pt.y - clickPt.y);
@@ -1744,6 +1814,87 @@
         } catch (e) { /* thử nguồn tiếp theo */ }
       }
       return !!window[globalName];
+    }
+
+    
+    function openImportInfraModal() {
+      closeMainMenu();
+      document.getElementById("modalImportInfra").classList.add("open");
+    }
+
+    async function processInfraImport() {
+      const project = document.getElementById("impInfraProject").value.trim();
+      const workItem = document.getElementById("impInfraWorkItem").value.trim();
+      const fileInput = document.getElementById("impInfraFile");
+      if (!project || !workItem) {
+        showToast("⚠️ Vui lòng nhập đầy đủ Tên dự án và Hạng mục hạ tầng!");
+        return;
+      }
+      if (!fileInput.files || !fileInput.files[0]) {
+        showToast("⚠️ Vui lòng chọn file KMZ hoặc KML hạ tầng kỹ thuật / ranh dự án!");
+        return;
+      }
+      const file = fileInput.files[0];
+      let ext = file.name.includes(".") ? file.name.split(".").pop().toLowerCase() : "";
+      if (!["kmz", "kml"].includes(ext)) {
+        try {
+          const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+          const txt = new TextDecoder().decode(head);
+          if (head[0] === 0x50 && head[1] === 0x4B) ext = "kmz";
+          else if (txt.trimStart().startsWith("<")) ext = "kml";
+        } catch (e) {}
+      }
+
+      try {
+        let importedLayers = [];
+        if (ext === "kmz") {
+          if (!(await ensureLib("JSZip", LIB_URLS.JSZip))) {
+            throw new Error("Không tải được thư viện đọc KMZ.");
+          }
+          const zip = await JSZip.loadAsync(file);
+          const kmlFiles = Object.keys(zip.files).filter(n => n.toLowerCase().endsWith(".kml") && !zip.files[n].dir);
+          if (!kmlFiles.length) throw new Error("File KMZ không chứa file .kml bên trong.");
+          for (const kName of kmlFiles) {
+            const kmlText = await zip.files[kName].async("string");
+            importedLayers.push(...parseKmlToLayers(kmlText, file.name, project, workItem, { isInfra: true }));
+          }
+        } else if (ext === "kml") {
+          const kmlText = await file.text();
+          importedLayers.push(...parseKmlToLayers(kmlText, file.name, project, workItem, { isInfra: true }));
+        } else {
+          showToast("⚠️ Chức năng Hạ tầng kỹ thuật hiện hỗ trợ file .kmz hoặc .kml!");
+          return;
+        }
+
+        if (!importedLayers.length) {
+          showToast("⚠️ Không tìm thấy đường giao thông / ranh dự án hợp lệ trong file!");
+          return;
+        }
+
+        importedLayers.forEach(item => {
+          item.layer.sourceType = "HA_TANG";
+          item.parcels.forEach(p => {
+            p.sourceType = "HA_TANG";
+            p.parcelNo = "";
+            p.sheetNo = "";
+            p.area = 0;
+            p.money = 0;
+          });
+          appState.layers.push(item.layer);
+          appState.parcels.push(...item.parcels);
+        });
+
+        appState.activeLayerId = importedLayers[0].layer.id;
+        saveStateToStorage();
+        closeModal("modalImportInfra");
+        refreshAllUI(true);
+        fitAllParcels();
+        const totalLines = importedLayers.reduce((s, x) => s + x.parcels.length, 0);
+        showToast(`✅ Đã nạp ${totalLines} đối tượng Hạ tầng kỹ thuật (không sinh số thửa & không vào thống kê thửa).`);
+      } catch (err) {
+        console.error(err);
+        showToast("❌ Lỗi nạp file hạ tầng: " + err.message);
+      }
     }
 
     async function processMapImport() {
@@ -2353,7 +2504,7 @@
       return plainDescCache.get(p.id);
     }
 
-    function parseKmlToLayers(kmlText, fileName, project, workItem) {
+    function parseKmlToLayers(kmlText, fileName, project, workItem, opts = {}) {
       const doc = new DOMParser().parseFromString(kmlText, "text/xml");
       const ctx = readKmlStyles(doc);
       const placemarks = Array.from(doc.getElementsByTagName("Placemark"));
@@ -2398,12 +2549,24 @@
           }
         }
         if (!geomType && lineEls.length) {
+          const validLines = [];
           lineEls.forEach(le => {
             const c = le.getElementsByTagName("coordinates")[0];
             const pl = c ? parseKmlCoordsRaw(c.textContent) : [];
-            if (pl.length >= 2) kmlLineBuffer.push(pl);
+            if (pl.length >= 2) validLines.push(pl);
           });
-          return;
+          if (!validLines.length) {
+            lastImportStats.skipped++;
+            return;
+          }
+          if (opts && opts.isInfra) {
+            geomType = "LineString";
+            geo.lines = validLines;
+            geo.centroid = null;
+          } else {
+            validLines.forEach(pl => kmlLineBuffer.push(pl));
+            return;
+          }
         }
         if (!geomType) {
           lastImportStats.skipped++;
@@ -2429,7 +2592,7 @@
               workItem,
               visible: true,
               opacity: appState.settings.fillOpacity,
-              sourceType: "KMZ/KML"
+              sourceType: (opts && opts.isInfra) ? "HA_TANG" : "KMZ/KML"
             },
             parcels: []
           });
@@ -2443,7 +2606,13 @@
         const iconKey = geomType === "Point" && style.iconHref ? fileName + "|" + style.iconHref.split("/").pop() : null;
 
         let attrsPart;
-        if (geomType === "Polygon") {
+        if (opts && opts.isInfra) {
+          attrsPart = {
+            sheetNo: "", parcelNo: "",
+            landType: geomType === "LineString" ? "Hạ tầng / Đường / Ranh" : (geomType === "Point" ? "Điểm hạ tầng" : "Vùng hạ tầng"),
+            area: 0, owner: "", address: "", phone: "", landStatus: ""
+          };
+        } else if (geomType === "Polygon") {
           const attrs = extractKmlAttributes(pm, idx);
           attrsPart = {
             sheetNo: attrs.sheetNo, parcelNo: attrs.parcelNo || name, landType: attrs.landType,
@@ -2461,6 +2630,7 @@
 
         bucket.parcels.push({
           id: "P_" + Date.now() + "_" + idx + "_" + Math.random().toString(36).slice(2, 6),
+          sourceType: (opts && opts.isInfra) ? "HA_TANG" : "KMZ/KML",
           layerId: bucket.layer.id,
           project,
           workItem,
@@ -2881,7 +3051,7 @@
     }
 
     function exportExcelSummary() {
-      const list = getFilteredParcels().filter(p => !isDemoParcel(p) && isPolygonFeature(p));
+      const list = getFilteredParcels().filter(p => isClearanceParcel(p) && !isDemoParcel(p) && isPolygonFeature(p));
       if (!list.length) {
         showToast("⚠️ Không có dữ liệu thửa đất để xuất Excel!");
         return;
@@ -2932,7 +3102,7 @@
             return `
               <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 9px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
                 <div>
-                  <div style="font-weight:800;font-size:12.5px;">${escapeHtml(l.name)} (${count} thửa)</div>
+                  <div style="font-weight:800;font-size:12.5px;">${escapeHtml(l.name)} (${count} ${l.sourceType === "HA_TANG" ? "đối tượng HTKT" : "thửa"})</div>
                   <div style="font-size:11px;color:#475569;">Dự án: ${escapeHtml(l.project)} | Hạng mục: ${escapeHtml(l.workItem)}</div>
                 </div>
                 <button class="btn-del-layer" onclick="deleteLayerById('${l.id}')">🗑️ Xóa lớp</button>
@@ -2973,7 +3143,10 @@
       const scopeStillExists = appState.layers.some(l => `${l.project}|||${l.workItem}` === appState.filterProjectScope);
       if (!scopeStillExists) appState.filterProjectScope = "ALL";
 
-      saveStateToStorage();
+      markLocalMutation();
+      saveStateToStorage().then(() => {
+        if (typeof syncDriveStateNow === "function") syncDriveStateNow(true);
+      });
       refreshAllUI(true);
       if (document.getElementById("modalLayerDelete").classList.contains("open")) {
         openLayerDeleteModal();
@@ -3004,7 +3177,10 @@
       appState.activeLayerId = "ALL";
       appState.filterProjectScope = "ALL";
 
-      saveStateToStorage();
+      markLocalMutation();
+      saveStateToStorage().then(() => {
+        if (typeof syncDriveStateNow === "function") syncDriveStateNow(true);
+      });
       refreshAllUI(true);
       openLayerDeleteModal();
       showToast(`🗑️ Đã xóa toàn bộ dữ liệu công trình "${project} - ${workItem}"!`);
@@ -3024,6 +3200,8 @@
       const op = layer ? layer.opacity : appState.settings.fillOpacity;
       document.getElementById("rngLayerOpacity").value = op;
       document.getElementById("lblOpacityVal").textContent = op + "%";
+      const cp = document.getElementById("layerColorPicker");
+      if (cp) cp.value = (layer && layer.color) ? layer.color : (appState.settings.defaultFill || "#94a3b8");
     }
 
     function toggleActiveLayerVisible() {
@@ -3224,6 +3402,7 @@
     function getFilteredParcelsBase() {
       const q = appState.searchQuery.toLowerCase();
       return appState.parcels.filter(p => {
+        if (!isClearanceParcel(p)) return false;
         if (appState.filterProjectScope !== "ALL") {
           const scope = `${p.project}|||${p.workItem}`;
           if (scope !== appState.filterProjectScope) return false;
@@ -3355,7 +3534,7 @@
     }
 
     function updateKPIs() {
-      const list = appState.parcels.filter(isPolygonFeature);
+      const list = appState.parcels.filter(p => isClearanceParcel(p) && isPolygonFeature(p));
       const totalArea = list.reduce((s, p) => s + Number(p.area || 0), 0);
       const giaoList = list.filter(p => p.stage === "GIAO_MB");
       const duyetList = list.filter(p => p.stage === "DUYET_PA" || p.stage === "CHI_TRA");
@@ -3726,7 +3905,12 @@
     let lastImportStats = null;
 
     let storageWarned = false;
+    let lastLocalMutationAt = Date.now();
+    function markLocalMutation() {
+      lastLocalMutationAt = Date.now();
+    }
     function saveStateToStorage() {
+      markLocalMutation();
       const snapshot = {
         layers: appState.layers,
         parcels: appState.parcels,
@@ -3773,11 +3957,11 @@
       if (!data) return;
       if (Array.isArray(data.layers)) appState.layers = data.layers;
       if (Array.isArray(data.parcels)) {
-        appState.parcels = data.parcels.filter(p => !p.geomType || p.geomType === "Polygon");
-        appState.archivedParcels = [
-          ...(Array.isArray(data.archived) ? data.archived : []),
-          ...data.parcels.filter(p => p.geomType && p.geomType !== "Polygon")
-        ];
+        const archivedFromData = Array.isArray(data.archived) ? data.archived : [];
+        const infraFromArchived = archivedFromData.filter(p => isInfraItem(p) && (p.lines || p.rings || p.point));
+        const hasInfraInParcels = data.parcels.some(p => isInfraItem(p));
+        appState.parcels = hasInfraInParcels ? data.parcels : [...data.parcels, ...infraFromArchived];
+        appState.archivedParcels = archivedFromData.filter(p => !isInfraItem(p));
       }
       if (data.settings) {
         appState.settings = {
@@ -3862,11 +4046,11 @@
       if (!data || typeof data !== "object") return false;
       if (Array.isArray(data.layers)) appState.layers = data.layers;
       if (Array.isArray(data.parcels)) {
-        appState.parcels = data.parcels.filter(p => !p.geomType || p.geomType === "Polygon");
-        appState.archivedParcels = [
-          ...(Array.isArray(data.archived) ? data.archived : []),
-          ...data.parcels.filter(p => p.geomType && p.geomType !== "Polygon")
-        ];
+        const archivedFromData = Array.isArray(data.archived) ? data.archived : [];
+        const infraFromArchived = archivedFromData.filter(p => isInfraItem(p) && (p.lines || p.rings || p.point));
+        const hasInfraInParcels = data.parcels.some(p => isInfraItem(p));
+        appState.parcels = hasInfraInParcels ? data.parcels : [...data.parcels, ...infraFromArchived];
+        appState.archivedParcels = archivedFromData.filter(p => !isInfraItem(p));
       }
       if (data.settings) {
         appState.settings = {
@@ -3980,8 +4164,25 @@
           token: authSession.token
         });
         if (res && res.ok && res.state && Array.isArray(res.state.parcels)) {
-          lastDriveSnapshotHash = JSON.stringify(res.state);
-          applyImportedOrRemoteState(res.state, true);
+          if (Date.now() - lastLocalMutationAt < 60000) {
+            return false;
+          }
+          const localInfraLayers = appState.layers.filter(l => l.sourceType === "HA_TANG");
+          const localInfraLayerIds = new Set(localInfraLayers.map(l => l.id));
+          const localInfraParcels = appState.parcels.filter(p => isInfraItem(p) || localInfraLayerIds.has(p.layerId));
+          const mergedState = {
+            ...res.state,
+            layers: [
+              ...(Array.isArray(res.state.layers) ? res.state.layers.filter(l => l.sourceType !== "HA_TANG") : []),
+              ...localInfraLayers
+            ],
+            parcels: [
+              ...res.state.parcels.filter(p => !isInfraItem(p)),
+              ...localInfraParcels
+            ]
+          };
+          lastDriveSnapshotHash = JSON.stringify(mergedState);
+          applyImportedOrRemoteState(mergedState, true);
           if (!silent) showToast("☁️ Đã tải trạng thái mới nhất từ Google Drive!");
           return true;
         }
