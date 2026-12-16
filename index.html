@@ -645,6 +645,7 @@
     <button class="rail-btn" title="Phóng to" onclick="map.zoomIn()">+</button>
     <button class="rail-btn" title="Thu nhỏ" onclick="map.zoomOut()">−</button>
     <button class="rail-btn" title="Toàn cảnh dự án" onclick="fitAllParcels()">⤢</button>
+    <button class="rail-btn" id="btnLocateMe" title="Định vị vị trí hiện tại & tìm thửa đất đang đứng" onclick="locateCurrentPosition()">📍</button>
     <button class="rail-btn" title="Nạp bản đồ KMZ/KML/DXF" onclick="openImportMapModal()">🗺️</button>
     <button class="rail-btn" title="Nạp Hạ tầng kỹ thuật (Đường giao thông / Ranh dự án)" onclick="openImportInfraModal()">🏗️</button>
     <button class="rail-btn" id="btnBaseQuick" title="Đổi nhanh nền: vệ tinh / đường phố" onclick="toggleBaseMapQuick()">🛰️</button>
@@ -4817,6 +4818,108 @@
         }
       }
     }, 45000);
+
+    
+    // =========================================================================
+    // 14. ĐỊNH VỊ VỊ TRÍ GPS HIỆN TẠI & NHẬN DIỆN THỬA ĐẤT ĐANG ĐỨNG
+    // =========================================================================
+    let gpsMarker = null;
+    let gpsAccuracyCircle = null;
+
+    function findParcelAtLatLng(lat, lng) {
+      const layerMap = new Map(appState.layers.map(l => [l.id, l]));
+      let bestParcel = null;
+      let bestArea = Infinity;
+
+      for (let i = 0; i < appState.parcels.length; i++) {
+        const p = appState.parcels[i];
+        if (!isClearanceParcel(p) || !isPolygonFeature(p)) continue;
+        if (!p.rings || !p.rings.length) continue;
+        const layer = layerMap.get(p.layerId);
+        if (layer && !layer.visible) continue;
+        if (!isStageVisibleOnMap(p.stage)) continue;
+        if (!inScope(p)) continue;
+
+        if (pointInRings(lat, lng, p.rings)) {
+          const a = Number(p.area) || computeGeodesicArea(p.rings[0]) || 0;
+          if (a < bestArea) {
+            bestArea = a;
+            bestParcel = p;
+          }
+        }
+      }
+      return bestParcel;
+    }
+
+    function locateCurrentPosition() {
+      if (!navigator.geolocation) {
+        showToast("⚠️ Thiết bị hoặc trình duyệt không hỗ trợ định vị GPS!");
+        return;
+      }
+      const btn = document.getElementById("btnLocateMe");
+      if (btn) btn.classList.add("active");
+      showToast("📡 Đang lấy tọa độ GPS hiện tại...");
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          if (btn) btn.classList.remove("active");
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          const acc = Math.round(pos.coords.accuracy || 0);
+
+          if (!gpsMarker) {
+            gpsMarker = L.circleMarker([lat, lng], {
+              radius: 8,
+              color: "#ffffff",
+              weight: 2.5,
+              fillColor: "#2563eb",
+              fillOpacity: 1
+            }).addTo(map);
+          } else {
+            gpsMarker.setLatLng([lat, lng]);
+          }
+
+          if (acc > 0 && acc <= 500) {
+            if (!gpsAccuracyCircle) {
+              gpsAccuracyCircle = L.circle([lat, lng], {
+                radius: acc,
+                color: "#2563eb",
+                weight: 1,
+                fillColor: "#3b82f6",
+                fillOpacity: 0.14
+              }).addTo(map);
+            } else {
+              gpsAccuracyCircle.setLatLng([lat, lng]);
+              gpsAccuracyCircle.setRadius(acc);
+            }
+          }
+
+          map.setView([lat, lng], Math.max(map.getZoom(), 17), { animate: true });
+
+          const hitParcel = findParcelAtLatLng(lat, lng);
+          if (hitParcel) {
+            appState.selectedParcelId = hitParcel.id;
+            rebuildMapPolygons();
+            openParcelPopup(hitParcel.id);
+            scrollRightListToParcelCenter(hitParcel.id);
+            const tStr = hitParcel.parcelNo ? `Thửa ${hitParcel.parcelNo}` : "thửa đất";
+            const chStr = hitParcel.owner ? ` — Chủ hộ: ${hitParcel.owner}` : "";
+            showToast(`📍 Đang đứng trên ${tStr}${chStr} (±${acc}m)`);
+          } else {
+            showToast(`📍 Vị trí: ${lat.toFixed(6)}, ${lng.toFixed(6)} (±${acc}m) — Chưa nằm trong thửa nào`);
+          }
+        },
+        (err) => {
+          if (btn) btn.classList.remove("active");
+          let reason = "Không lấy được vị trí GPS.";
+          if (err && err.code === 1) reason = "Chưa cấp quyền vị trí (Location) cho trình duyệt/ứng dụng.";
+          else if (err && err.code === 2) reason = "Tín hiệu GPS/vị trí hiện không khả dụng.";
+          else if (err && err.code === 3) reason = "Hết thời gian chờ lấy GPS, hãy thử ra khu vực thoáng hơn.";
+          showToast("⚠️ " + reason);
+        },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+      );
+    }
 
     window.addEventListener("DOMContentLoaded", async () => { await initApp(); await authBoot(); });
 </script>
