@@ -1,0 +1,118 @@
+name: Minify and Obfuscate All Code
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Tải mã nguồn
+        uses: actions/checkout@v4
+
+      - name: Cài đặt Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Cài công cụ nén & làm rối
+        run: npm install --no-save html-minifier-terser javascript-obfuscator clean-css cheerio
+
+      - name: Nén và làm rối toàn bộ HTML / JS / CSS trong kho
+        run: |
+          node -e '
+          const fs = require("fs");
+          const path = require("path");
+          const cheerio = require("cheerio");
+          const { minify } = require("html-minifier-terser");
+          const JavaScriptObfuscator = require("javascript-obfuscator");
+          const CleanCSS = require("clean-css");
+
+          const SRC_DIR = ".";
+          const OUT_DIR = "dist";
+          const SKIP = new Set([".git", ".github", "node_modules", "dist"]);
+          const cleanCss = new CleanCSS({ level: 1 });
+
+          function obfuscateJs(code) {
+            return JavaScriptObfuscator.obfuscate(code, {
+              compact: true,
+              controlFlowFlattening: false,
+              stringArray: true,
+              stringArrayEncoding: ["base64"],
+              renameGlobals: false
+            }).getObfuscatedCode();
+          }
+
+          async function processFile(srcPath, outPath) {
+            fs.mkdirSync(path.dirname(outPath), { recursive: true });
+            const ext = path.extname(srcPath).toLowerCase();
+
+            try {
+              if (ext === ".html" || ext === ".htm") {
+                const rawHtml = fs.readFileSync(srcPath, "utf8");
+                const $ = cheerio.load(rawHtml, { decodeEntities: false });
+
+                for (const el of $("script:not([src])").toArray()) {
+                  const code = $(el).html();
+                  if (code && code.trim().length > 0) {
+                    $(el).html(obfuscateJs(code));
+                  }
+                }
+
+                const minified = await minify($.html(), {
+                  collapseWhitespace: true,
+                  removeComments: true,
+                  minifyCSS: true,
+                  minifyJS: false
+                });
+                fs.writeFileSync(outPath, minified, "utf8");
+              } else if (ext === ".js") {
+                const rawJs = fs.readFileSync(srcPath, "utf8");
+                fs.writeFileSync(outPath, obfuscateJs(rawJs), "utf8");
+              } else if (ext === ".css") {
+                const rawCss = fs.readFileSync(srcPath, "utf8");
+                const minCss = cleanCss.minify(rawCss);
+                fs.writeFileSync(outPath, minCss.styles || rawCss, "utf8");
+              } else {
+                fs.copyFileSync(srcPath, outPath);
+              }
+            } catch (err) {
+              console.warn("Bỏ qua hoặc sao chép nguyên bản:", srcPath, err.message);
+              fs.copyFileSync(srcPath, outPath);
+            }
+          }
+
+          async function walk(dir) {
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+              if (SKIP.has(entry.name)) continue;
+              const full = path.join(dir, entry.name);
+              const rel = path.relative(SRC_DIR, full);
+              const target = path.join(OUT_DIR, rel);
+              if (entry.isDirectory()) {
+                await walk(full);
+              } else {
+                await processFile(full, target);
+              }
+            }
+          }
+
+          (async () => {
+            await walk(SRC_DIR);
+            console.log("Hoàn tất nén & làm rối vào dist/");
+          })();
+          '
+
+      - name: Xuất bản thư mục dist lên nhánh gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          publish_branch: gh-pages
